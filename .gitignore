@@ -9,6 +9,7 @@ dist-ssr/
 
 # Impeccable local review & temp artifacts
 .impeccable/review/
+.impeccable/reference/
 .impeccable/config.local.json
 
 # Vercel local project link
@@ -22,3 +23,5 @@ dist-ssr/
 Thumbs.db
 *.log
 npm-debug.log*
+
+.vercel

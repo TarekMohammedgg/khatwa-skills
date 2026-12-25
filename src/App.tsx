@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { COPY } from './config/copy';
 import { SITE_CONFIG, type Locale } from './config/site';
+import { ScrollLightThread } from './components/ScrollLightThread';
+import { AnimatedCounter } from './components/AnimatedCounter';
 import { KhatwaStepsScene } from './components/KhatwaStepsScene';
 import { SkillsShowcase } from './components/SkillsShowcase';
 import { IncomeCalculator } from './components/IncomeCalculator';
@@ -21,7 +23,6 @@ import {
   GlobeIcon,
   GumroadIcon,
   InstaPayIcon,
-  KhatwaStepMark,
   LayersIcon,
   RefreshSparkIcon,
   ShieldCheckIcon,
@@ -30,17 +31,17 @@ import {
 } from './components/Icons';
 
 const DELIVERABLE_ICONS = [
-  <DownloadFileIcon key="file" size={24} />,
-  <LayersIcon key="layers" size={24} />,
-  <RefreshSparkIcon key="guide" size={24} />,
-  <ShieldCheckIcon key="support" size={24} />,
+  <DownloadFileIcon key="file" size={22} />,
+  <LayersIcon key="layers" size={22} />,
+  <RefreshSparkIcon key="guide" size={22} />,
+  <ShieldCheckIcon key="support" size={22} />,
 ];
 
 const MARQUEE_ITEMS_AR = [
   'ملف مهارة جاهز للتحميل',
   'دفع مرة واحدة مدى الحياة',
   'تحديثات مجانية لكل مهارة جديدة',
-  'Gumroad — $10',
+  'Gumroad — \u2066$10\u2069',
   'فودافون كاش / إنستا باي — 500 ج.م',
   'تشتغل مع Claude و Codex و Antigravity',
 ];
@@ -61,31 +62,31 @@ export const App: React.FC = () => {
   const [wordIndex, setWordIndex] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [showMobileDock, setShowMobileDock] = useState<boolean>(false);
+  const [showPhoneDock, setShowPhoneDock] = useState<boolean>(false);
   const heroRef = useRef<HTMLElement | null>(null);
 
   const t = COPY[locale];
   const whatsappDirectUrl = SITE_CONFIG.buildWhatsappOrderUrl(undefined, locale);
   const marqueeItems = locale === 'ar' ? MARQUEE_ITEMS_AR : MARQUEE_ITEMS_EN;
 
-  // Global scroll progress indicator on header
+  // Global scroll progress beam on the sticky topbar
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 30,
+    stiffness: 160,
+    damping: 28,
     restDelta: 0.001,
   });
 
-  // Subtle scroll-linked parallax on the Three.js 3D glass sculpture stage
+  // Scroll-linked parallax drift on the borderless Three.js 3D glass sculpture
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const stageY = useTransform(heroScroll, [0, 1], [0, 42]);
+  const stageY = useTransform(heroScroll, [0, 1], [0, 48]);
 
   useEffect(() => {
     const onScroll = () => {
-      setShowMobileDock(window.scrollY > 420);
+      setShowPhoneDock(window.scrollY > 460);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -106,7 +107,7 @@ export const App: React.FC = () => {
     if (prefersReduced) return;
     const id = window.setInterval(() => {
       setWordIndex((prev) => (prev + 1) % t.hero.rotatingWords.length);
-    }, 2600);
+    }, 2500);
     return () => window.clearInterval(id);
   }, [t.hero.rotatingWords.length]);
 
@@ -133,17 +134,79 @@ export const App: React.FC = () => {
     setWordIndex(0);
   };
 
+  const platforms = [
+    { name: 'Claude', icon: <ClaudeIcon size={18} /> },
+    { name: 'Codex', icon: <CodexIcon size={18} /> },
+    { name: 'Antigravity', icon: <AntigravityIcon size={18} /> },
+    { name: 'Cursor', icon: <CursorIcon size={18} /> },
+  ];
+
+  const proofMetrics =
+    locale === 'ar'
+      ? [
+          {
+            key: 'pack',
+            target: 4,
+            prefix: '',
+            suffix: '+',
+            label: 'مهارات متكاملة في الباقة المتجددة',
+          },
+          {
+            key: 'install',
+            target: 2,
+            prefix: '',
+            suffix: ' د',
+            label: 'تثبيت مباشر بملف مهارة واحد بدون تعقيد',
+          },
+          {
+            key: 'price',
+            target: 500,
+            prefix: '',
+            suffix: ' ج.م',
+            label: 'أو \u2066$10\u2069 — دفع مرة واحدة مدى الحياة',
+          },
+        ]
+      : [
+          {
+            key: 'pack',
+            target: 4,
+            prefix: '',
+            suffix: '+',
+            label: 'Curated skills inside the growing pack',
+          },
+          {
+            key: 'install',
+            target: 2,
+            prefix: '',
+            suffix: ' min',
+            label: 'Direct setup with a single .skill file',
+          },
+          {
+            key: 'price',
+            target: 10,
+            prefix: '$',
+            suffix: '',
+            label: 'or 500 EGP — one-time lifetime access',
+          },
+        ];
+
   return (
-    <>
+    <div className="page-canvas">
+      {/* Continuous dark Khatwa atmospheric sky + scroll-drawn luminous light ribbon */}
+      <div className="aurora-sky" aria-hidden="true">
+        <div className="aurora-wave" />
+      </div>
+      <ScrollLightThread />
+
       <a className="skip-link" href="#main">
         {t.skipLink}
       </a>
 
-      {/* Unified Khatwa Agency Royal Gradient Header + Scroll Progress Bar */}
-      <header className="site-header" id="top">
-        <div className="header-inner">
+      {/* Ultra-minimal phone-first floating header */}
+      <header className="topbar" id="top">
+        <div className="topbar-inner">
           <a
-            className="brand-link"
+            className="brand-mark"
             href="#top"
             aria-label={locale === 'ar' ? 'خطوة Agency - الرئيسية' : 'Khatwa Agency - Home'}
           >
@@ -156,146 +219,156 @@ export const App: React.FC = () => {
             />
           </a>
 
-          <nav className="header-nav" aria-label={locale === 'ar' ? 'التنقل الرئيسي' : 'Primary'}>
-            <a href="#skills">{t.nav.skills}</a>
-            <a href="#showcase">{t.nav.showcase}</a>
-            <a href="#payment">{t.nav.payment}</a>
-            <a href="#faq">{t.nav.faq}</a>
-          </nav>
-
-          <div className="header-actions">
+          <nav className="topbar-links" aria-label={locale === 'ar' ? 'التنقل الرئيسي' : 'Primary'}>
+            <a className="topbar-link topbar-desktop-only" href="#skills">
+              {t.nav.skills}
+            </a>
+            <a className="topbar-link topbar-desktop-only" href="#payment">
+              {t.nav.payment}
+            </a>
+            <a className="topbar-link topbar-desktop-only" href="#faq">
+              {t.nav.faq}
+            </a>
+            <a className="topbar-link" href="#services">
+              {locale === 'ar' ? 'خدماتنا' : 'Services'}
+            </a>
             <button
               type="button"
-              className="lang-toggle"
+              className="lang-pill"
               onClick={toggleLocale}
               aria-label={locale === 'ar' ? 'Switch to English' : 'التبديل للعربية'}
             >
-              <GlobeIcon size={16} />
+              <GlobeIcon size={15} />
               <span>{locale === 'ar' ? 'EN' : 'عربي'}</span>
             </button>
-
-            <a href="#payment" className="btn btn-sm btn-gumroad header-cta-desktop">
-              <KhatwaStepMark size={16} />
-              <span className="tabular">{t.nav.cta}</span>
-            </a>
-          </div>
+          </nav>
         </div>
+
         <motion.div
-          className="scroll-progress-bar"
+          className="scroll-beam"
           style={{ scaleX: smoothProgress }}
           aria-hidden="true"
         />
       </header>
 
       <main id="main">
-        {/* HERO — Three.js 3D Glass Monument + Direct Dual Payment Actions */}
+        {/* HERO — Phone-first kinetic poster + Borderless Three.js 3D glass sculpture */}
         <section className="hero" ref={heroRef} aria-labelledby="hero-heading">
-          <div className="shell hero-grid">
-            <div className="hero-copy">
+          <div className="wrap hero-layout">
+            {/* Borderless 3D sculpture floats seamlessly above copy on phones, beside copy on desktop */}
+            <motion.div
+              className="hero-3d-stage"
+              style={{ y: stageY }}
+              initial={{ scale: 0.94 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.85, ease: EASE_EXPO }}
+            >
+              <KhatwaStepsScene className="hero-3d-host" />
+            </motion.div>
+
+            <div className="hero-content">
               <h1 className="hero-title" id="hero-heading">
-                <span className="hl">
-                  <motion.span
-                    className="hl-inner"
-                    initial={{ y: 20 }}
-                    animate={{ y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.02, ease: EASE_EXPO }}
-                  >
-                    {t.hero.line1Start}{' '}
-                    <span className="accent">{t.hero.line1Accent}</span>
-                  </motion.span>
-                </span>
-                <span className="hl">
-                  <motion.span
-                    className="hl-inner"
-                    initial={{ y: 20 }}
-                    animate={{ y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.08, ease: EASE_EXPO }}
-                  >
-                    {t.hero.line2}
-                  </motion.span>
-                </span>
-                <span className="hl">
-                  <motion.span
-                    className="hl-inner"
-                    initial={{ y: 20 }}
-                    animate={{ y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.14, ease: EASE_EXPO }}
-                  >
-                    {t.hero.line3Prefix}{' '}
-                    <span className="word-rotator" aria-live="polite">
-                      {t.hero.rotatingWords.map((word, idx) => {
-                        const state =
-                          idx === wordIndex
-                            ? 'current'
-                            : idx ===
-                                (wordIndex - 1 + t.hero.rotatingWords.length) %
-                                  t.hero.rotatingWords.length
-                              ? 'past'
-                              : 'next';
-                        return (
-                          <span key={word} data-state={state} aria-hidden={idx !== wordIndex}>
-                            {word}
-                          </span>
-                        );
-                      })}
-                    </span>
-                  </motion.span>
-                </span>
+                <motion.span
+                  className="hl"
+                  initial={{ y: 18 }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.55, delay: 0.03, ease: EASE_EXPO }}
+                >
+                  {t.hero.line1Start} <span className="accent">{t.hero.line1Accent}</span>
+                </motion.span>
+                <motion.span
+                  className="hl"
+                  initial={{ y: 18 }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.55, delay: 0.1, ease: EASE_EXPO }}
+                >
+                  {t.hero.line2}
+                </motion.span>
+                <motion.span
+                  className="hl"
+                  initial={{ y: 18 }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.55, delay: 0.16, ease: EASE_EXPO }}
+                >
+                  {t.hero.line3Prefix}{' '}
+                  <span className="word-rotator" aria-live="polite">
+                    {t.hero.rotatingWords.map((word, idx) => {
+                      const state =
+                        idx === wordIndex
+                          ? 'current'
+                          : idx ===
+                              (wordIndex - 1 + t.hero.rotatingWords.length) %
+                                t.hero.rotatingWords.length
+                            ? 'past'
+                            : 'next';
+                      return (
+                        <span key={word} data-state={state} aria-hidden={idx !== wordIndex}>
+                          {word}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </motion.span>
               </h1>
 
               <motion.p
-                className="hero-subtitle"
+                className="hero-sub"
                 initial={{ y: 12 }}
                 animate={{ y: 0 }}
-                transition={{ duration: 0.5, delay: 0.16, ease: EASE_EXPO }}
+                transition={{ duration: 0.5, delay: 0.18, ease: EASE_EXPO }}
               >
                 {t.hero.subtitle}
               </motion.p>
 
-              {/* Direct separate payment buttons — NO modal */}
+              {/* Glowing AI app icons directly in Hero (Taqqa .mini signature) */}
+              <div className="hero-mini-apps" aria-label={t.power.readyFor}>
+                {platforms.map((platform) => (
+                  <span key={platform.name}>
+                    {platform.icon}
+                    <span>{platform.name}</span>
+                  </span>
+                ))}
+              </div>
+
+              {/* Direct separate dual payment buttons with animated sheen sweep — NO modal */}
               <motion.div
-                className="hero-pay-actions"
-                initial={{ y: 10 }}
+                className="hero-ctas"
+                initial={{ y: 12 }}
                 animate={{ y: 0 }}
-                transition={{ duration: 0.45, delay: 0.2, ease: EASE_EXPO }}
+                transition={{ duration: 0.5, delay: 0.22, ease: EASE_EXPO }}
               >
                 <a
                   href={SITE_CONFIG.gumroadUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn btn-gumroad"
+                  className="btn btn-gumroad btn-sheen"
                 >
-                  <GumroadIcon size={22} />
+                  <GumroadIcon size={21} />
                   <span className="tabular">{t.hero.gumroadBtn}</span>
                 </a>
 
-                <a href="#payment" className="btn btn-local">
+                <a href="#payment" className="btn btn-local btn-sheen">
                   <span className="payment-icon-pair">
-                    <VodafoneCashIcon size={21} />
-                    <InstaPayIcon size={21} />
+                    <VodafoneCashIcon size={20} />
+                    <InstaPayIcon size={20} />
                   </span>
                   <span className="tabular">{t.hero.localBtn}</span>
                 </a>
               </motion.div>
 
-              {/* Direct inline quick-transfer bar for Egypt buyers */}
-              <motion.div
-                className="quick-transfer-strip"
-                initial={{ y: 10 }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.45, delay: 0.24, ease: EASE_EXPO }}
-              >
-                <div className="quick-transfer-info">
-                  <span>{t.hero.quickTransferLabel}</span>
-                  <strong className="quick-transfer-number tabular ltr-inline">
+              {/* Direct inline Egypt quick-transfer strip */}
+              <div className="quick-pay-pill">
+                <div className="quick-pay-row">
+                  <span className="quick-pay-label">{t.hero.quickTransferLabel}</span>
+                  <strong className="quick-pay-num tabular ltr-inline">
                     {SITE_CONFIG.paymentPhoneDisplay}
                   </strong>
                 </div>
 
-                <div className="quick-transfer-controls">
+                <div className="quick-pay-btns">
                   <motion.button
                     type="button"
-                    className="copy-pill"
+                    className="copy-chip"
                     data-copied={copied ? 'true' : 'false'}
                     whileTap={{ scale: 0.94 }}
                     onClick={handleCopyPhone}
@@ -314,32 +387,12 @@ export const App: React.FC = () => {
                     <span>{t.hero.whatsappQuickBtn}</span>
                   </a>
                 </div>
-              </motion.div>
-            </div>
-
-            {/* Interactive Three.js 3D Glass Khatwa Steps Stage with Scroll Parallax */}
-            <motion.div
-              className="hero-stage"
-              style={{ y: stageY }}
-              initial={{ opacity: 1, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.85, delay: 0.14, ease: EASE_EXPO }}
-            >
-              <KhatwaStepsScene className="hero-canvas-host" />
-              <div className="hero-stage-caption">
-                <span>
-                  <strong>{locale === 'ar' ? 'باقة مهارات خطوة' : 'Khatwa Skills Pack'}</strong> ·{' '}
-                  <span className="ltr-inline">.skill</span>
-                </span>
-                <span className="tabular">
-                  {locale === 'ar' ? '\u2066$10\u2069 أو 500 ج.م' : '$10 / 500 EGP'}
-                </span>
               </div>
-            </motion.div>
+            </div>
           </div>
         </section>
 
-        {/* KHATWA SIGNATURE KINETIC MARQUEE RIBBON */}
+        {/* KINETIC MARQUEE RIBBON */}
         <div className="khatwa-marquee" aria-hidden="true">
           <div className="khatwa-marquee-track">
             {[0, 1].map((dup) => (
@@ -355,189 +408,175 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* POWER & COMPATIBILITY (Taqqa `pow`) */}
-        <section className="band-light" id="power" aria-labelledby="power-heading">
-          <div className="shell power-layout">
-            <motion.div
-              className="section-head"
-              style={{ marginBottom: 0 }}
-              initial={{ opacity: 1, y: 22 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
+        {/* POWER & COMPATIBILITY — Open dark canvas */}
+        <section className="story-sec" id="power" aria-labelledby="power-heading">
+          <div className="wrap">
+            <motion.h2
+              className="display-h2"
+              id="power-heading"
+              initial={{ y: 20 }}
+              whileInView={{ y: 0 }}
+              viewport={{ once: true, amount: 0.35 }}
               transition={{ duration: 0.6, ease: EASE_EXPO }}
             >
-              <h2 id="power-heading">{t.power.title}</h2>
-              <p>{t.power.desc}</p>
-            </motion.div>
+              {t.power.title}
+            </motion.h2>
+            <p className="lead-p">{t.power.desc}</p>
 
-            <div className="compat-stack">
-              <div>
-                <span className="compat-group-label">{t.power.readyFor}</span>
-                <div className="platform-pills">
-                  {[
-                    { name: 'Claude', icon: <ClaudeIcon size={20} /> },
-                    { name: 'Codex', icon: <CodexIcon size={20} /> },
-                    { name: 'Antigravity', icon: <AntigravityIcon size={20} /> },
-                    { name: 'Cursor', icon: <CursorIcon size={20} /> },
-                  ].map((platform, idx) => (
-                    <motion.span
-                      key={platform.name}
-                      className="platform-pill"
-                      initial={{ opacity: 1, y: 14 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, amount: 0.3 }}
-                      transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_EXPO }}
-                      whileHover={{ y: -3 }}
-                    >
-                      {platform.icon}
-                      <span>{platform.name}</span>
-                    </motion.span>
-                  ))}
-                </div>
-              </div>
+            <div className="pow-apps">
+              {platforms.map((platform, idx) => (
+                <motion.span
+                  key={platform.name}
+                  className="app-badge"
+                  initial={{ y: 14 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_EXPO }}
+                >
+                  {platform.icon}
+                  <span>{platform.name}</span>
+                </motion.span>
+              ))}
+            </div>
 
-              <div>
-                <span className="compat-group-label">{t.power.devicesLabel}</span>
-                <div className="device-pills">
-                  {t.power.devices.map((device, idx) => (
-                    <span key={device} className="device-pill">
-                      {idx === 3 ? <DevicePhoneIcon size={15} /> : <DeviceDesktopIcon size={15} />}
-                      <span>{device}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
+            <div className="pow-devices">
+              {t.power.devices.map((device, idx) => (
+                <span key={device}>
+                  {idx === 3 ? <DevicePhoneIcon size={16} /> : <DeviceDesktopIcon size={16} />}
+                  <span>{device}</span>
+                </span>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* LIVE REMOTION SHOWCASE + MODULAR SKILLS CATALOG */}
+        {/* PHONE-FIRST LIVE REMOTION SHOWCASE + MODULAR SKILLS CATALOG */}
         <SkillsShowcase locale={locale} />
 
-        {/* WHY $10 / 500 EGP COMPARISON (Taqqa `why`) */}
-        <section className="band-light" id="why" aria-labelledby="why-heading">
-          <div className="shell">
-            <motion.div
-              className="section-head"
-              initial={{ opacity: 1, y: 22 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
+        {/* WHY $10 / 500 EGP — Giant struck-through editorial statements */}
+        <section className="story-sec" id="why" aria-labelledby="why-heading">
+          <div className="wrap">
+            <motion.h2
+              className="display-h2"
+              id="why-heading"
+              initial={{ y: 20 }}
+              whileInView={{ y: 0 }}
+              viewport={{ once: true, amount: 0.35 }}
               transition={{ duration: 0.6, ease: EASE_EXPO }}
             >
-              <h2 id="why-heading">{t.why.title}</h2>
-              <p>{t.why.subtitle}</p>
-            </motion.div>
+              {t.why.title}
+            </motion.h2>
+            <p className="lead-p">{t.why.subtitle}</p>
 
-            <div className="why-list">
+            <div className="why-stack">
               {t.why.rows.map((row, idx) => (
                 <motion.div
                   key={row.oldWay}
-                  className="why-row"
-                  initial={{ opacity: 1, x: locale === 'ar' ? 18 : -18 }}
-                  whileInView={{ opacity: 1, x: 0 }}
+                  className="why-item"
+                  initial={{ y: 18 }}
+                  whileInView={{ y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
-                  transition={{ duration: 0.5, delay: idx * 0.07, ease: EASE_EXPO }}
+                  transition={{ duration: 0.5, delay: idx * 0.06, ease: EASE_EXPO }}
                 >
-                  <span className="why-old">{row.oldWay}</span>
-                  <span className="why-new">{row.newWay}</span>
+                  <span className="why-strike">{row.oldWay}</span>
+                  <span className="why-answer">{row.newWay}</span>
                 </motion.div>
               ))}
             </div>
 
-            <motion.div
-              className="why-bottom-note"
-              initial={{ opacity: 1, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.4 }}
-              transition={{ duration: 0.55, ease: EASE_EXPO }}
-            >
-              <KhatwaStepMark size={22} />
-              <span>{t.why.bottomNote}</span>
-            </motion.div>
+            <p className="why-payoff">{t.why.bottomNote}</p>
           </div>
         </section>
 
-        {/* PROOF STRIP (Khatwa Cobalt Surface) */}
-        <section className="band-cobalt" id="proof" aria-labelledby="proof-heading">
-          <div className="shell">
-            <div className="section-head" style={{ marginBottom: 0 }}>
-              <h2 id="proof-heading">{t.proof.title}</h2>
-            </div>
+        {/* GIANT ANIMATED COUNT-UP PROOF METRICS */}
+        <section className="story-sec" id="proof" aria-labelledby="proof-heading">
+          <div className="wrap">
+            <h2 className="display-h2" id="proof-heading">
+              {t.proof.title}
+            </h2>
 
-            <div className="proof-grid">
-              {t.proof.items.map((item, idx) => (
+            <div className="stats-grid">
+              {proofMetrics.map((metric, idx) => (
                 <motion.div
-                  key={item.value}
-                  className="proof-item"
-                  initial={{ opacity: 1, y: 22 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.3 }}
+                  key={metric.key}
+                  className="stat-row"
+                  initial={{ y: 20 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: 0.35 }}
                   transition={{ duration: 0.55, delay: idx * 0.08, ease: EASE_EXPO }}
                 >
-                  <div className="proof-value tabular">{item.value}</div>
-                  <p className="proof-label">{item.label}</p>
+                  <div className="stat-num">
+                    <AnimatedCounter
+                      target={metric.target}
+                      prefix={metric.prefix}
+                      suffix={metric.suffix}
+                    />
+                  </div>
+                  <p className="stat-label">{metric.label}</p>
                 </motion.div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 3 SEQUENTIAL STEPS + INTERACTIVE ROI CALCULATOR */}
-        <section className="band-light" id="how" aria-labelledby="steps-heading">
-          <div className="shell">
-            <div className="section-head">
-              <h2 id="steps-heading">{t.steps.title}</h2>
-            </div>
+        {/* ZIG-ZAG WINDING 3 STEPS ALONG THE SCROLL LIGHT THREAD */}
+        <section className="story-sec" id="how" aria-labelledby="steps-heading">
+          <div className="wrap">
+            <h2 className="display-h2" id="steps-heading">
+              {t.steps.title}
+            </h2>
 
-            <ol className="steps-list">
+            <ol className="zigzag-steps">
               {t.steps.items.map((step, idx) => (
                 <motion.li
                   key={step.num}
-                  className="step-card"
-                  initial={{ opacity: 1, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.25 }}
-                  transition={{ duration: 0.55, delay: idx * 0.09, ease: EASE_EXPO }}
-                  whileHover={{ y: -4 }}
+                  className="zigzag-step"
+                  initial={{
+                    y: 22,
+                    x: idx === 1 ? (locale === 'ar' ? -18 : 18) : locale === 'ar' ? 18 : -18,
+                  }}
+                  whileInView={{ y: 0, x: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ duration: 0.6, delay: idx * 0.08, ease: EASE_EXPO }}
                 >
-                  <span className="step-num tabular">{step.num}</span>
+                  <span className="zigzag-step-num tabular">0{step.num}</span>
                   <h3>{step.title}</h3>
                   <p>{step.desc}</p>
                 </motion.li>
               ))}
             </ol>
-
-            <IncomeCalculator locale={locale} />
           </div>
         </section>
 
-        {/* DUAL PAYMENT & OFFER SECTION (Direct Side-by-Side Buttons, NO Modal) */}
+        {/* GIANT LUMINOUS INCOME CALCULATOR */}
+        <IncomeCalculator locale={locale} />
+
+        {/* FULL-BLEED COLOR-DRENCHED KHATWA ELECTRIC BLUE OFFER & DUAL PAYMENT */}
         <OfferPaymentSection
           locale={locale}
           copied={copied}
           onCopyPhone={handleCopyPhone}
         />
 
-        {/* DELIVERABLES, KHATWA AGENCY SERVICES & FAQ */}
-        <section className="band-light" id="deliverables" aria-labelledby="deliverables-heading">
-          <div className="shell">
-            <div className="section-head">
-              <h2 id="deliverables-heading">{t.deliverables.title}</h2>
-              <p>{t.deliverables.subtitle}</p>
-            </div>
+        {/* DELIVERABLES */}
+        <section className="story-sec" id="deliverables" aria-labelledby="deliverables-heading">
+          <div className="wrap">
+            <h2 className="display-h2" id="deliverables-heading">
+              {t.deliverables.title}
+            </h2>
+            <p className="lead-p">{t.deliverables.subtitle}</p>
 
-            <div className="deliverables-list">
+            <div className="deliv-list">
               {t.deliverables.items.map((item, idx) => (
                 <motion.article
                   key={item.title}
-                  className="deliverable-item"
-                  initial={{ opacity: 1, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.25 }}
+                  className="deliv-row"
+                  initial={{ y: 18 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.5, delay: idx * 0.06, ease: EASE_EXPO }}
-                  whileHover={{ y: -3 }}
                 >
-                  <span className="deliverable-icon">{DELIVERABLE_ICONS[idx]}</span>
+                  <span className="deliv-ico">{DELIVERABLE_ICONS[idx]}</span>
                   <div>
                     <h3>{item.title}</h3>
                     <p>{item.desc}</p>
@@ -545,130 +584,122 @@ export const App: React.FC = () => {
                 </motion.article>
               ))}
             </div>
+          </div>
+        </section>
 
-            {/* Khatwa Agency Custom Services Banner */}
-            <motion.div
-              className="services-banner"
-              id="services"
-              initial={{ opacity: 1, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.6, ease: EASE_EXPO }}
-            >
-              <div>
-                <h2>{t.services.title}</h2>
-                <p style={{ marginTop: 10 }}>{t.services.subtitle}</p>
-              </div>
+        {/* KHATWA AGENCY DONE-FOR-YOU SERVICES */}
+        <section className="story-sec" id="services" aria-labelledby="services-heading">
+          <div className="wrap">
+            <h2 className="display-h2" id="services-heading">
+              {t.services.title}
+            </h2>
+            <p className="lead-p">{t.services.subtitle}</p>
 
-              <div className="service-pills-row">
-                {t.services.list.map((service) => (
-                  <a
-                    key={service}
-                    href={SITE_CONFIG.buildWhatsappServiceUrl(service, locale)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="service-pill-link"
-                  >
-                    <span>{service}</span>
-                    <ArrowIcon size={16} />
-                  </a>
-                ))}
-              </div>
-
-              <div>
+            <div className="svc-chips">
+              {t.services.list.map((service) => (
                 <a
-                  href={SITE_CONFIG.buildWhatsappServiceUrl(
-                    locale === 'ar' ? 'خدمات خطوة Agency' : 'Khatwa Agency Services',
-                    locale
-                  )}
+                  key={service}
+                  href={SITE_CONFIG.buildWhatsappServiceUrl(service, locale)}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn btn-whatsapp"
+                  className="svc-chip"
                 >
-                  <WhatsAppIcon size={20} />
-                  <span>{t.services.cta}</span>
+                  <span>{service}</span>
+                  <ArrowIcon size={16} />
                 </a>
-              </div>
-            </motion.div>
+              ))}
+            </div>
 
-            {/* FAQ Accordion */}
-            <div className="faq-wrap" id="faq">
-              <div>
-                <h2>{t.faq.title}</h2>
-              </div>
+            <div className="svc-wa-wrap">
+              <a
+                href={SITE_CONFIG.buildWhatsappServiceUrl(
+                  locale === 'ar' ? 'خدمات خطوة Agency' : 'Khatwa Agency Services',
+                  locale
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-whatsapp btn-sheen"
+              >
+                <WhatsAppIcon size={20} />
+                <span>{t.services.cta}</span>
+              </a>
+            </div>
+          </div>
+        </section>
 
-              <div className="faq-list">
-                {t.faq.items.map((item, idx) => {
-                  const isOpen = openFaq === idx;
-                  return (
-                    <div key={item.q} className="faq-item">
-                      <button
-                        type="button"
-                        className="faq-trigger"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      >
-                        <span>{item.q}</span>
-                        <ChevronDownIcon className="faq-chevron" size={20} />
-                      </button>
+        {/* MINIMAL FAQ */}
+        <section className="story-sec" id="faq" aria-labelledby="faq-heading">
+          <div className="wrap">
+            <h2 className="display-h2" id="faq-heading">
+              {t.faq.title}
+            </h2>
 
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.28, ease: EASE_EXPO }}
-                            style={{ overflow: 'hidden' }}
-                          >
-                            <p className="faq-answer">{item.a}</p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="faq-list">
+              {t.faq.items.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="faq-item">
+                    <button
+                      type="button"
+                      className="faq-btn"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDownIcon className="faq-icon" size={20} />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.28, ease: EASE_EXPO }}
+                          style={{ overflow: 'hidden' }}
+                        >
+                          <p className="faq-body">{item.a}</p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
+      {/* Centered Taqqa-style footer */}
       <footer className="site-footer">
-        <div className="shell footer-inner">
-          <div className="footer-brand">
-            <img
-              className="brand-wordmark"
-              src="/brand/brand-wordmark-dark.png"
-              alt={locale === 'ar' ? 'خطوة Agency' : 'Khatwa Agency'}
-              width={1300}
-              height={760}
-              style={{ height: 42, width: 'fit-content' }}
-            />
-            <p>{t.footer.tagline}</p>
-          </div>
-
-          <div className="footer-meta">
-            <button type="button" className="lang-toggle" onClick={toggleLocale}>
-              <GlobeIcon size={16} />
-              <span>{locale === 'ar' ? 'English' : 'العربية'}</span>
-            </button>
-            <small>{t.footer.rights}</small>
-          </div>
+        <div className="wrap footer-stack">
+          <img
+            className="brand-wordmark"
+            src="/brand/brand-wordmark-dark.png"
+            alt={locale === 'ar' ? 'خطوة Agency' : 'Khatwa Agency'}
+            width={1300}
+            height={760}
+            style={{ height: 40 }}
+          />
+          <p>{t.footer.tagline}</p>
+          <button type="button" className="lang-pill" onClick={toggleLocale}>
+            <GlobeIcon size={15} />
+            <span>{locale === 'ar' ? 'English' : 'العربية'}</span>
+          </button>
+          <small>{t.footer.rights}</small>
         </div>
       </footer>
 
-      {/* Mobile Dual-Payment Sticky Dock (Smooth spring reveal after scrolling past Hero) */}
+      {/* Floating Phone Dual-Payment Dock (slides up smoothly on mobile after hero) */}
       <AnimatePresence>
-        {showMobileDock && (
+        {showPhoneDock && (
           <motion.div
-            className="mobile-pay-dock"
+            className="phone-pay-dock"
             role="region"
             aria-label={t.nav.payment}
-            initial={{ y: 80, opacity: 0 }}
+            initial={{ y: 84, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
+            exit={{ y: 84, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           >
             <a
@@ -687,7 +718,7 @@ export const App: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 };
 
