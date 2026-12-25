@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import { COPY } from '../config/copy';
 import type { Locale } from '../config/site';
 
@@ -15,7 +16,14 @@ export const IncomeCalculator: React.FC<IncomeCalculatorProps> = ({ locale }) =>
   const approxUsd = Math.round(monthlyEgp / 50);
 
   return (
-    <div className="calc-panel" aria-labelledby="calc-heading">
+    <motion.div
+      className="calc-panel"
+      aria-labelledby="calc-heading"
+      initial={{ opacity: 0, y: 26 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+    >
       <div className="calc-controls">
         <div>
           <h2 id="calc-heading" style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.75rem)' }}>
@@ -63,14 +71,20 @@ export const IncomeCalculator: React.FC<IncomeCalculatorProps> = ({ locale }) =>
 
       <div className="calc-output">
         <span className="calc-output-label">{t.monthlyResultLabel}</span>
-        <div className="calc-output-figure tabular">
+        <motion.div
+          key={monthlyEgp}
+          className="calc-output-figure tabular"
+          initial={{ scale: 0.96, opacity: 0.75 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+        >
           {monthlyEgp.toLocaleString('en-US')} {locale === 'ar' ? 'ج.م' : 'EGP'}
-        </div>
+        </motion.div>
         <div className="calc-output-sub tabular">
           {t.usdApproxPrefix} <span className="ltr-inline">${approxUsd.toLocaleString('en-US')}</span>
         </div>
         <p className="calc-disclaimer">{t.disclaimer}</p>
       </div>
-    </div>
+    </motion.div>
   );
 };

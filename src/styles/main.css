@@ -184,6 +184,20 @@ button {
   -webkit-backdrop-filter: blur(14px);
 }
 
+.scroll-progress-bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--blue-electric), var(--sky-glow));
+  transform-origin: 100% 50%;
+  pointer-events: none;
+}
+
+html[dir='ltr'] .scroll-progress-bar {
+  transform-origin: 0% 50%;
+}
+
 .header-inner {
   width: var(--shell);
   margin-inline: auto;
@@ -381,6 +395,13 @@ button {
 
 .hero-title .hl {
   display: block;
+  overflow: hidden;
+  padding-block: 0.06em;
+  margin-block: -0.06em;
+}
+
+.hero-title .hl-inner {
+  display: inline-block;
 }
 
 .hero-title .accent {
@@ -409,6 +430,73 @@ button {
     linear-gradient(var(--sky-soft), var(--sky-soft)) 100% 100% / var(--b) var(--t),
     linear-gradient(var(--sky-soft), var(--sky-soft)) 100% 100% / var(--t) var(--b);
   background-repeat: no-repeat;
+  animation: khatwaFocusLock 0.85s var(--ease-out-expo) 0.55s both;
+}
+
+@keyframes khatwaFocusLock {
+  0% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Khatwa signature kinetic marquee strip */
+.khatwa-marquee {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--blue-cobalt) 0%, var(--blue-royal) 50%, var(--blue-cobalt) 100%);
+  color: var(--white);
+  border-bottom: 1px solid rgba(231, 236, 251, 0.2);
+  padding-block: 14px;
+  direction: ltr;
+}
+
+.khatwa-marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 28px;
+  animation: khatwaMarqueeScroll 32s linear infinite;
+}
+
+.khatwa-marquee:hover .khatwa-marquee-track {
+  animation-play-state: paused;
+}
+
+.khatwa-marquee-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--sky-soft);
+  white-space: nowrap;
+}
+
+.khatwa-marquee-sep {
+  display: inline-block;
+  width: 0.78rem;
+  height: 0.78rem;
+  background: var(--sky-glow);
+  clip-path: polygon(0 100%, 0 64%, 34% 64%, 34% 32%, 68% 32%, 68% 0, 100% 0, 100% 100%);
+  flex-shrink: 0;
+}
+
+@keyframes khatwaMarqueeScroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 .word-rotator {
@@ -1590,5 +1678,10 @@ button {
   .word-rotator > span,
   .faq-chevron {
     transition: none;
+  }
+
+  .hero-title .accent::after,
+  .khatwa-marquee-track {
+    animation: none;
   }
 }

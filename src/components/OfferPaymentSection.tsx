@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { COPY } from '../config/copy';
 import { SITE_CONFIG, type Locale } from '../config/site';
 import {
@@ -27,10 +28,16 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
   return (
     <section className="band-dark" id="payment" aria-labelledby="offer-heading">
       <div className="shell">
-        <div className="section-head">
+        <motion.div
+          className="section-head"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+        >
           <h2 id="offer-heading">{t.title}</h2>
           <p>{t.subtitle}</p>
-        </div>
+        </motion.div>
 
         <ul className="offer-perks-strip">
           {t.perks.map((perk) => (
@@ -43,7 +50,14 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
 
         <div className="payment-cards-grid">
           {/* Card 1: International Payment via Gumroad ($10) */}
-          <article className="pay-card pay-card-gumroad">
+          <motion.article
+            className="pay-card pay-card-gumroad"
+            initial={{ opacity: 0, y: 26 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -4 }}
+          >
             <div>
               <div className="pay-card-top">
                 <span className="pay-brand-badges">
@@ -74,10 +88,17 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
               </a>
               <p className="pay-card-note">{t.gumroadCard.note}</p>
             </div>
-          </article>
+          </motion.article>
 
           {/* Card 2: Egypt Local Payment via Vodafone Cash / InstaPay (500 EGP) */}
-          <article className="pay-card pay-card-local">
+          <motion.article
+            className="pay-card pay-card-local"
+            initial={{ opacity: 0, y: 26 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -4 }}
+          >
             <div>
               <div className="pay-card-top">
                 <span className="pay-brand-badges">
@@ -102,15 +123,16 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
                 <span>{t.localCard.numberLabel}</span>
                 <strong className="tabular ltr-inline">{SITE_CONFIG.paymentPhoneDisplay}</strong>
               </div>
-              <button
+              <motion.button
                 type="button"
                 className="copy-pill"
                 data-copied={copied ? 'true' : 'false'}
+                whileTap={{ scale: 0.94 }}
                 onClick={onCopyPhone}
               >
                 {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                 <span>{copied ? t.localCard.copiedCta : t.localCard.copyCta}</span>
-              </button>
+              </motion.button>
             </div>
 
             <div className="pay-card-footer">
@@ -125,7 +147,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
               </a>
               <p className="pay-card-note">{t.localCard.note}</p>
             </div>
-          </article>
+          </motion.article>
         </div>
       </div>
     </section>

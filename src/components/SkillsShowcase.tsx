@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
+import { AnimatePresence, motion } from 'motion/react';
 import { SKILLS_CATALOG, type SkillItem } from '../config/skills';
 import { SITE_CONFIG, type Locale } from '../config/site';
 import { COPY } from '../config/copy';
@@ -61,30 +62,56 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
   return (
     <section className="band-dark" id="skills" aria-labelledby="showcase-heading">
       <div className="shell">
-        <div className="section-head">
+        <motion.div
+          className="section-head"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+        >
           <h2 id="showcase-heading">{t.title}</h2>
           <p>{t.subtitle}</p>
-        </div>
+        </motion.div>
 
         <div className="showcase-grid">
           {/* Modular Skills Selector List */}
           <div className="skill-selector-list" role="tablist" aria-label={t.title}>
-            {SKILLS_CATALOG.map((skill) => {
+            {SKILLS_CATALOG.map((skill, idx) => {
               const copy = skill[locale];
               const isSelected = skill.id === selectedSkill.id;
               return (
-                <button
+                <motion.button
                   key={skill.id}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
                   className="skill-tab-btn"
+                  style={{ position: 'relative', overflow: 'hidden' }}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 0.5, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={{ x: locale === 'ar' ? -4 : 4 }}
+                  whileTap={{ scale: 0.99 }}
                   onClick={() => {
                     setSelectedId(skill.id);
                     setIsPlaying(true);
                   }}
                 >
-                  <div className="skill-tab-top">
+                  {isSelected && (
+                    <motion.span
+                      layoutId="active-skill-bg"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: 'inherit',
+                        background: 'rgba(37, 76, 194, 0.24)',
+                        pointerEvents: 'none',
+                      }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                    />
+                  )}
+                  <div className="skill-tab-top" style={{ position: 'relative', zIndex: 1 }}>
                     <span className="skill-tab-title-row">
                       <span className="skill-tab-icon">{getSkillIcon(skill.demoVariant)}</span>
                       <span>{copy.title}</span>
@@ -93,15 +120,24 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
                       {skill.status === 'available' ? t.statusAvailable : t.statusSoon}
                     </span>
                   </div>
-                  <p className="skill-tab-summary">{copy.summary}</p>
-                </button>
+                  <p className="skill-tab-summary" style={{ position: 'relative', zIndex: 1 }}>
+                    {copy.summary}
+                  </p>
+                </motion.button>
               );
             })}
             <p className="showcase-roadmap-note">{t.comingSoonNote}</p>
           </div>
 
           {/* Live Remotion Player Stage + Direct Purchase Actions */}
-          <div className="skill-stage-panel" id="showcase">
+          <motion.div
+            className="skill-stage-panel"
+            id="showcase"
+            initial={{ opacity: 0, y: 26 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          >
             <div className="remotion-frame-shell">
               <div className="remotion-toolbar">
                 <span className="remotion-file-tag">
@@ -121,40 +157,59 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
               </div>
 
               <div className="remotion-player-wrap" dir="ltr">
-                <Player
-                  key={`${selectedSkill.id}-${locale}`}
-                  ref={playerRef}
-                  component={SkillReelComposition}
-                  inputProps={{
-                    variant: selectedSkill.demoVariant,
-                    locale,
-                    title: skillCopy.shortTitle,
-                    tagline: skillCopy.demoTagline,
-                    fileName: selectedSkill.fileName,
-                    steps: skillCopy.demoSteps,
-                  }}
-                  durationInFrames={180}
-                  initialFrame={24}
-                  compositionWidth={1280}
-                  compositionHeight={720}
-                  fps={30}
-                  loop
-                  autoPlay
-                  controls={false}
-                  style={{ width: '100%', height: '100%' }}
-                />
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${selectedSkill.id}-${locale}`}
+                    initial={{ opacity: 0.65, scale: 0.985 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0.65, scale: 0.985 }}
+                    transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ width: '100%', height: '100%' }}
+                  >
+                    <Player
+                      ref={playerRef}
+                      component={SkillReelComposition}
+                      inputProps={{
+                        variant: selectedSkill.demoVariant,
+                        locale,
+                        title: skillCopy.shortTitle,
+                        tagline: skillCopy.demoTagline,
+                        fileName: selectedSkill.fileName,
+                        steps: skillCopy.demoSteps,
+                      }}
+                      durationInFrames={180}
+                      initialFrame={24}
+                      compositionWidth={1280}
+                      compositionHeight={720}
+                      fps={30}
+                      loop
+                      autoPlay
+                      controls={false}
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
 
             <div className="skill-detail-footer">
-              <ul className="skill-highlights">
-                {skillCopy.highlights.map((hl) => (
-                  <li key={hl}>
-                    <CheckIcon size={17} />
-                    <span>{hl}</span>
-                  </li>
-                ))}
-              </ul>
+              <AnimatePresence mode="wait">
+                <motion.ul
+                  key={`${selectedSkill.id}-hl-${locale}`}
+                  className="skill-highlights"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {skillCopy.highlights.map((hl) => (
+                    <li key={hl}>
+                      <CheckIcon size={17} />
+                      <span>{hl}</span>
+                    </li>
+                  ))}
+                </motion.ul>
+              </AnimatePresence>
 
               <div className="skill-detail-actions">
                 <a
@@ -175,7 +230,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
                 </a>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

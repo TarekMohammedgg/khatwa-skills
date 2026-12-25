@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { COPY } from './config/copy';
 import { SITE_CONFIG, type Locale } from './config/site';
 import { KhatwaStepsScene } from './components/KhatwaStepsScene';
@@ -36,15 +36,52 @@ const DELIVERABLE_ICONS = [
   <ShieldCheckIcon key="support" size={24} />,
 ];
 
+const MARQUEE_ITEMS_AR = [
+  'ملف مهارة جاهز للتحميل',
+  'دفع مرة واحدة مدى الحياة',
+  'تحديثات مجانية لكل مهارة جديدة',
+  'Gumroad — $10',
+  'فودافون كاش / إنستا باي — 500 ج.م',
+  'تشتغل مع Claude و Codex و Antigravity',
+];
+
+const MARQUEE_ITEMS_EN = [
+  'Installable .skill file',
+  'One-time lifetime payment',
+  'Free pack updates',
+  'Gumroad — $10',
+  'Vodafone Cash / InstaPay — 500 EGP',
+  'Built for Claude, Codex & Antigravity',
+];
+
+const EASE_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
 export const App: React.FC = () => {
   const [locale, setLocale] = useState<Locale>('ar');
   const [wordIndex, setWordIndex] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showMobileDock, setShowMobileDock] = useState<boolean>(false);
+  const heroRef = useRef<HTMLElement | null>(null);
 
   const t = COPY[locale];
   const whatsappDirectUrl = SITE_CONFIG.buildWhatsappOrderUrl(undefined, locale);
+  const marqueeItems = locale === 'ar' ? MARQUEE_ITEMS_AR : MARQUEE_ITEMS_EN;
+
+  // Global scroll progress indicator on header
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  // Subtle scroll-linked parallax on the Three.js 3D glass sculpture stage
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const stageY = useTransform(heroScroll, [0, 1], [0, 42]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -102,7 +139,7 @@ export const App: React.FC = () => {
         {t.skipLink}
       </a>
 
-      {/* Unified Khatwa Agency Royal Gradient Header */}
+      {/* Unified Khatwa Agency Royal Gradient Header + Scroll Progress Bar */}
       <header className="site-header" id="top">
         <div className="header-inner">
           <a
@@ -143,48 +180,85 @@ export const App: React.FC = () => {
             </a>
           </div>
         </div>
+        <motion.div
+          className="scroll-progress-bar"
+          style={{ scaleX: smoothProgress }}
+          aria-hidden="true"
+        />
       </header>
 
       <main id="main">
         {/* HERO — Three.js 3D Glass Monument + Direct Dual Payment Actions */}
-        <section className="hero" aria-labelledby="hero-heading">
+        <section className="hero" ref={heroRef} aria-labelledby="hero-heading">
           <div className="shell hero-grid">
-            <motion.div
-              className="hero-copy"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            >
+            <div className="hero-copy">
               <h1 className="hero-title" id="hero-heading">
                 <span className="hl">
-                  {t.hero.line1Start}{' '}
-                  <span className="accent">{t.hero.line1Accent}</span>
+                  <motion.span
+                    className="hl-inner"
+                    initial={{ y: '108%', opacity: 0 }}
+                    animate={{ y: '0%', opacity: 1 }}
+                    transition={{ duration: 0.72, delay: 0.05, ease: EASE_EXPO }}
+                  >
+                    {t.hero.line1Start}{' '}
+                    <span className="accent">{t.hero.line1Accent}</span>
+                  </motion.span>
                 </span>
-                <span className="hl">{t.hero.line2}</span>
                 <span className="hl">
-                  {t.hero.line3Prefix}{' '}
-                  <span className="word-rotator" aria-live="polite">
-                    {t.hero.rotatingWords.map((word, idx) => {
-                      const state =
-                        idx === wordIndex
-                          ? 'current'
-                          : idx === (wordIndex - 1 + t.hero.rotatingWords.length) % t.hero.rotatingWords.length
-                            ? 'past'
-                            : 'next';
-                      return (
-                        <span key={word} data-state={state} aria-hidden={idx !== wordIndex}>
-                          {word}
-                        </span>
-                      );
-                    })}
-                  </span>
+                  <motion.span
+                    className="hl-inner"
+                    initial={{ y: '108%', opacity: 0 }}
+                    animate={{ y: '0%', opacity: 1 }}
+                    transition={{ duration: 0.72, delay: 0.16, ease: EASE_EXPO }}
+                  >
+                    {t.hero.line2}
+                  </motion.span>
+                </span>
+                <span className="hl">
+                  <motion.span
+                    className="hl-inner"
+                    initial={{ y: '108%', opacity: 0 }}
+                    animate={{ y: '0%', opacity: 1 }}
+                    transition={{ duration: 0.72, delay: 0.27, ease: EASE_EXPO }}
+                  >
+                    {t.hero.line3Prefix}{' '}
+                    <span className="word-rotator" aria-live="polite">
+                      {t.hero.rotatingWords.map((word, idx) => {
+                        const state =
+                          idx === wordIndex
+                            ? 'current'
+                            : idx ===
+                                (wordIndex - 1 + t.hero.rotatingWords.length) %
+                                  t.hero.rotatingWords.length
+                              ? 'past'
+                              : 'next';
+                        return (
+                          <span key={word} data-state={state} aria-hidden={idx !== wordIndex}>
+                            {word}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  </motion.span>
                 </span>
               </h1>
 
-              <p className="hero-subtitle">{t.hero.subtitle}</p>
+              <motion.p
+                className="hero-subtitle"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.36, ease: EASE_EXPO }}
+              >
+                {t.hero.subtitle}
+              </motion.p>
 
               {/* Direct separate payment buttons — NO modal */}
-              <div className="hero-pay-actions">
+              <motion.div
+                className="hero-pay-actions"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.46, ease: EASE_EXPO }}
+              >
                 <a
                   href={SITE_CONFIG.gumroadUrl}
                   target="_blank"
@@ -202,10 +276,15 @@ export const App: React.FC = () => {
                   </span>
                   <span className="tabular">{t.hero.localBtn}</span>
                 </a>
-              </div>
+              </motion.div>
 
               {/* Direct inline quick-transfer bar for Egypt buyers */}
-              <div className="quick-transfer-strip">
+              <motion.div
+                className="quick-transfer-strip"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.56, ease: EASE_EXPO }}
+              >
                 <div className="quick-transfer-info">
                   <span>{t.hero.quickTransferLabel}</span>
                   <strong className="quick-transfer-number tabular ltr-inline">
@@ -214,15 +293,16 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="quick-transfer-controls">
-                  <button
+                  <motion.button
                     type="button"
                     className="copy-pill"
                     data-copied={copied ? 'true' : 'false'}
+                    whileTap={{ scale: 0.94 }}
                     onClick={handleCopyPhone}
                   >
                     {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
                     <span>{copied ? t.hero.copiedBtn : t.hero.copyBtn}</span>
-                  </button>
+                  </motion.button>
 
                   <a
                     href={whatsappDirectUrl}
@@ -234,15 +314,16 @@ export const App: React.FC = () => {
                     <span>{t.hero.whatsappQuickBtn}</span>
                   </a>
                 </div>
-              </div>
-            </motion.div>
+              </motion.div>
+            </div>
 
-            {/* Interactive Three.js 3D Glass Khatwa Steps Stage */}
+            {/* Interactive Three.js 3D Glass Khatwa Steps Stage with Scroll Parallax */}
             <motion.div
               className="hero-stage"
-              initial={{ opacity: 0, scale: 0.96 }}
+              style={{ y: stageY }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.85, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.85, delay: 0.14, ease: EASE_EXPO }}
             >
               <KhatwaStepsScene className="hero-canvas-host" />
               <div className="hero-stage-caption">
@@ -251,41 +332,67 @@ export const App: React.FC = () => {
                   <span className="ltr-inline">.skill</span>
                 </span>
                 <span className="tabular">
-                  {locale === 'ar' ? '$10 أو 500 ج.م' : '$10 / 500 EGP'}
+                  {locale === 'ar' ? '\u2066$10\u2069 أو 500 ج.م' : '$10 / 500 EGP'}
                 </span>
               </div>
             </motion.div>
           </div>
         </section>
 
+        {/* KHATWA SIGNATURE KINETIC MARQUEE RIBBON */}
+        <div className="khatwa-marquee" aria-hidden="true">
+          <div className="khatwa-marquee-track">
+            {[0, 1].map((dup) => (
+              <React.Fragment key={dup}>
+                {marqueeItems.map((label) => (
+                  <span key={`${dup}-${label}`} className="khatwa-marquee-item">
+                    <span>{label}</span>
+                    <i className="khatwa-marquee-sep" />
+                  </span>
+                ))}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+
         {/* POWER & COMPATIBILITY (Taqqa `pow`) */}
         <section className="band-light" id="power" aria-labelledby="power-heading">
           <div className="shell power-layout">
-            <div className="section-head" style={{ marginBottom: 0 }}>
+            <motion.div
+              className="section-head"
+              style={{ marginBottom: 0 }}
+              initial={{ opacity: 0, y: 22 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.6, ease: EASE_EXPO }}
+            >
               <h2 id="power-heading">{t.power.title}</h2>
               <p>{t.power.desc}</p>
-            </div>
+            </motion.div>
 
             <div className="compat-stack">
               <div>
                 <span className="compat-group-label">{t.power.readyFor}</span>
                 <div className="platform-pills">
-                  <span className="platform-pill">
-                    <ClaudeIcon size={20} />
-                    <span>Claude</span>
-                  </span>
-                  <span className="platform-pill">
-                    <CodexIcon size={20} />
-                    <span>Codex</span>
-                  </span>
-                  <span className="platform-pill">
-                    <AntigravityIcon size={20} />
-                    <span>Antigravity</span>
-                  </span>
-                  <span className="platform-pill">
-                    <CursorIcon size={20} />
-                    <span>Cursor</span>
-                  </span>
+                  {[
+                    { name: 'Claude', icon: <ClaudeIcon size={20} /> },
+                    { name: 'Codex', icon: <CodexIcon size={20} /> },
+                    { name: 'Antigravity', icon: <AntigravityIcon size={20} /> },
+                    { name: 'Cursor', icon: <CursorIcon size={20} /> },
+                  ].map((platform, idx) => (
+                    <motion.span
+                      key={platform.name}
+                      className="platform-pill"
+                      initial={{ opacity: 0, y: 14 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.3 }}
+                      transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_EXPO }}
+                      whileHover={{ y: -3 }}
+                    >
+                      {platform.icon}
+                      <span>{platform.name}</span>
+                    </motion.span>
+                  ))}
                 </div>
               </div>
 
@@ -310,24 +417,43 @@ export const App: React.FC = () => {
         {/* WHY $10 / 500 EGP COMPARISON (Taqqa `why`) */}
         <section className="band-light" id="why" aria-labelledby="why-heading">
           <div className="shell">
-            <div className="section-head">
+            <motion.div
+              className="section-head"
+              initial={{ opacity: 0, y: 22 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.6, ease: EASE_EXPO }}
+            >
               <h2 id="why-heading">{t.why.title}</h2>
               <p>{t.why.subtitle}</p>
-            </div>
+            </motion.div>
 
             <div className="why-list">
-              {t.why.rows.map((row) => (
-                <div key={row.oldWay} className="why-row">
+              {t.why.rows.map((row, idx) => (
+                <motion.div
+                  key={row.oldWay}
+                  className="why-row"
+                  initial={{ opacity: 0, x: locale === 'ar' ? 18 : -18 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ duration: 0.5, delay: idx * 0.07, ease: EASE_EXPO }}
+                >
                   <span className="why-old">{row.oldWay}</span>
                   <span className="why-new">{row.newWay}</span>
-                </div>
+                </motion.div>
               ))}
             </div>
 
-            <div className="why-bottom-note">
+            <motion.div
+              className="why-bottom-note"
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.55, ease: EASE_EXPO }}
+            >
               <KhatwaStepMark size={22} />
               <span>{t.why.bottomNote}</span>
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -339,11 +465,18 @@ export const App: React.FC = () => {
             </div>
 
             <div className="proof-grid">
-              {t.proof.items.map((item) => (
-                <div key={item.value} className="proof-item">
+              {t.proof.items.map((item, idx) => (
+                <motion.div
+                  key={item.value}
+                  className="proof-item"
+                  initial={{ opacity: 0, y: 22 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ duration: 0.55, delay: idx * 0.08, ease: EASE_EXPO }}
+                >
                   <div className="proof-value tabular">{item.value}</div>
                   <p className="proof-label">{item.label}</p>
-                </div>
+                </motion.div>
               ))}
             </div>
           </div>
@@ -357,12 +490,20 @@ export const App: React.FC = () => {
             </div>
 
             <ol className="steps-list">
-              {t.steps.items.map((step) => (
-                <li key={step.num} className="step-card">
+              {t.steps.items.map((step, idx) => (
+                <motion.li
+                  key={step.num}
+                  className="step-card"
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 0.55, delay: idx * 0.09, ease: EASE_EXPO }}
+                  whileHover={{ y: -4 }}
+                >
                   <span className="step-num tabular">{step.num}</span>
                   <h3>{step.title}</h3>
                   <p>{step.desc}</p>
-                </li>
+                </motion.li>
               ))}
             </ol>
 
@@ -387,18 +528,33 @@ export const App: React.FC = () => {
 
             <div className="deliverables-list">
               {t.deliverables.items.map((item, idx) => (
-                <article key={item.title} className="deliverable-item">
+                <motion.article
+                  key={item.title}
+                  className="deliverable-item"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 0.5, delay: idx * 0.06, ease: EASE_EXPO }}
+                  whileHover={{ y: -3 }}
+                >
                   <span className="deliverable-icon">{DELIVERABLE_ICONS[idx]}</span>
                   <div>
                     <h3>{item.title}</h3>
                     <p>{item.desc}</p>
                   </div>
-                </article>
+                </motion.article>
               ))}
             </div>
 
             {/* Khatwa Agency Custom Services Banner */}
-            <div className="services-banner" id="services">
+            <motion.div
+              className="services-banner"
+              id="services"
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.6, ease: EASE_EXPO }}
+            >
               <div>
                 <h2>{t.services.title}</h2>
                 <p style={{ marginTop: 10 }}>{t.services.subtitle}</p>
@@ -433,7 +589,7 @@ export const App: React.FC = () => {
                   <span>{t.services.cta}</span>
                 </a>
               </div>
-            </div>
+            </motion.div>
 
             {/* FAQ Accordion */}
             <div className="faq-wrap" id="faq">
@@ -462,7 +618,7 @@ export const App: React.FC = () => {
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: 'auto', opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                            transition={{ duration: 0.28, ease: EASE_EXPO }}
                             style={{ overflow: 'hidden' }}
                           >
                             <p className="faq-answer">{item.a}</p>
@@ -503,24 +659,34 @@ export const App: React.FC = () => {
         </div>
       </footer>
 
-      {/* Mobile Dual-Payment Sticky Dock (Appears cleanly after scrolling past Hero) */}
-      {showMobileDock && (
-        <div className="mobile-pay-dock" role="region" aria-label={t.nav.payment}>
-          <a
-            href={SITE_CONFIG.gumroadUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-gumroad"
+      {/* Mobile Dual-Payment Sticky Dock (Smooth spring reveal after scrolling past Hero) */}
+      <AnimatePresence>
+        {showMobileDock && (
+          <motion.div
+            className="mobile-pay-dock"
+            role="region"
+            aria-label={t.nav.payment}
+            initial={{ y: 80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           >
-            <GumroadIcon size={17} />
-            <span className="tabular">{t.footer.stickyGumroad}</span>
-          </a>
-          <a href="#payment" className="btn btn-local">
-            <VodafoneCashIcon size={17} />
-            <span className="tabular">{t.footer.stickyLocal}</span>
-          </a>
-        </div>
-      )}
+            <a
+              href={SITE_CONFIG.gumroadUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-gumroad"
+            >
+              <GumroadIcon size={17} />
+              <span className="tabular">{t.footer.stickyGumroad}</span>
+            </a>
+            <a href="#payment" className="btn btn-local">
+              <VodafoneCashIcon size={17} />
+              <span className="tabular">{t.footer.stickyLocal}</span>
+            </a>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };
