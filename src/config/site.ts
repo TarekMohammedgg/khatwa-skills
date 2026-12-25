@@ -1,17 +1,10 @@
-export type Locale = 'ar' | 'en';
+export type PaymentChannel = 'vodafone' | 'instapay' | 'general';
 
 export const SITE_CONFIG = {
-  brandNameAr: 'مهارات خطوة',
-  brandNameEn: 'Khatwa Skills',
-  agencyNameAr: 'خطوة Agency',
-  agencyNameEn: 'Khatwa Agency',
+  brandName: 'مهارات خطوة',
+  agencyName: 'خطوة Agency',
 
-  // Swap this URL with your live Gumroad product checkout URL whenever ready
-  gumroadUrl: 'https://khatwaagency.gumroad.com/l/khatwa-skills',
-
-  // Pricing
-  priceUsd: 10,
-  compareAtUsd: 19,
+  // Pricing (Egyptian Pounds only)
   priceEgp: 500,
   compareAtEgp: 950,
 
@@ -20,24 +13,27 @@ export const SITE_CONFIG = {
   paymentPhoneCompact: '01063519131',
   whatsappInternational: '201063519131',
 
-  // Helper to build prefilled WhatsApp links
-  buildWhatsappOrderUrl(skillTitle?: string, locale: Locale = 'ar'): string {
-    const arMsg = skillTitle
-      ? `أهلاً خطوة، حوّلت 500 جنيه (فودافون كاش / إنستا باي) على رقم 01063519131 عشان أستلم: ${skillTitle}. هبعت الإيصال دلوقتي.`
-      : `أهلاً خطوة، حوّلت 500 جنيه (فودافون كاش / إنستا باي) على رقم 01063519131 عشان أستلم ملف المهارة. هبعت الإيصال دلوقتي.`;
-    const enMsg = skillTitle
-      ? `Hi Khatwa, I transferred 500 EGP (Vodafone Cash / InstaPay) to 01063519131 for: ${skillTitle}. Sending the transfer receipt now.`
-      : `Hi Khatwa, I transferred 500 EGP (Vodafone Cash / InstaPay) to 01063519131 for the Khatwa Skill file. Sending the receipt now.`;
-    return `https://wa.me/${this.whatsappInternational}?text=${encodeURIComponent(
-      locale === 'ar' ? arMsg : enMsg
-    )}`;
+  // Prefilled WhatsApp links in natural Egyptian Arabic
+  buildWhatsappOrderUrl(
+    skillTitle?: string,
+    channel: PaymentChannel = 'general'
+  ): string {
+    const channelLabel =
+      channel === 'vodafone'
+        ? 'فودافون كاش'
+        : channel === 'instapay'
+          ? 'إنستا باي'
+          : 'فودافون كاش / إنستا باي';
+
+    const msg = skillTitle
+      ? `أهلاً خطوة، حوّلت 500 جنيه (${channelLabel}) على رقم 01063519131 عشان أستلم: ${skillTitle}. هبعت الإيصال دلوقتي.`
+      : `أهلاً خطوة، حوّلت 500 جنيه (${channelLabel}) على رقم 01063519131 عشان أستلم ملف المهارة. هبعت الإيصال دلوقتي.`;
+
+    return `https://wa.me/${this.whatsappInternational}?text=${encodeURIComponent(msg)}`;
   },
 
-  buildWhatsappServiceUrl(serviceLabel: string, locale: Locale = 'ar'): string {
-    const msg =
-      locale === 'ar'
-        ? `أهلاً خطوة، كنت حابب أستفسر عن خدمة: ${serviceLabel}`
-        : `Hi Khatwa, I would like to inquire about: ${serviceLabel}`;
+  buildWhatsappServiceUrl(serviceLabel: string): string {
+    const msg = `أهلاً خطوة، كنت حابب أستفسر عن خدمة: ${serviceLabel}`;
     return `https://wa.me/${this.whatsappInternational}?text=${encodeURIComponent(msg)}`;
   },
 } as const;

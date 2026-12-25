@@ -1,11 +1,9 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { SkillDemoVariant } from '../config/skills';
-import type { Locale } from '../config/site';
 
 export interface SkillReelProps {
   variant: SkillDemoVariant;
-  locale: Locale;
   title: string;
   tagline: string;
   fileName: string;
@@ -14,12 +12,10 @@ export interface SkillReelProps {
 
 /**
  * Live Remotion composition rendered directly inside the landing page via @remotion/player.
- * Demonstrates each Khatwa Skill dynamically with spring-driven motion, kinetic Arabic/English
- * typography, and live stage telemetry.
+ * Pure Egyptian Arabic RTL showcase with spring-driven motion and Egypt payment preview.
  */
 export const SkillReelComposition: React.FC<SkillReelProps> = ({
   variant,
-  locale,
   title,
   tagline,
   fileName,
@@ -27,15 +23,12 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const isRtl = locale === 'ar';
 
-  // Continuous kinetic phase (immediately visible from frame 0, never blank)
   const activeStep = frame < 60 ? 0 : frame < 120 ? 1 : 2;
   const progressPct = interpolate(frame, [0, durationInFrames - 1], [6, 100], {
     extrapolateRight: 'clamp',
   });
 
-  // Gentle breathing wave & periodic beat pulse
   const wave = Math.sin((frame / fps) * 2.6);
   const pulseSpring = spring({
     frame: frame % 60,
@@ -46,23 +39,23 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
   return (
     <AbsoluteFill
       style={{
-        background: 'linear-gradient(135deg, #00072d 0%, #051650 52%, #0c2c84 100%)',
+        background: 'linear-gradient(135deg, #00072d 0%, #051650 54%, #0f2c82 100%)',
         color: '#f6f8ff',
         fontFamily: '"Thmanyah Sans", system-ui, sans-serif',
-        direction: isRtl ? 'rtl' : 'ltr',
+        direction: 'rtl',
         padding: 44,
         overflow: 'hidden',
         justifyContent: 'space-between',
       }}
     >
-      {/* Luminous atmospheric orbs */}
+      {/* Subtle architectural glow */}
       <div
         style={{
           position: 'absolute',
           inset: 0,
           pointerEvents: 'none',
           background:
-            'radial-gradient(circle at 18% 16%, rgba(111, 200, 255, 0.28), transparent 46%), radial-gradient(circle at 86% 84%, rgba(30, 61, 245, 0.36), transparent 50%)',
+            'radial-gradient(circle at 18% 16%, rgba(111, 200, 255, 0.24), transparent 46%), radial-gradient(circle at 86% 84%, rgba(30, 61, 245, 0.34), transparent 50%)',
         }}
       />
 
@@ -81,8 +74,8 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            background: 'rgba(246, 248, 255, 0.1)',
-            border: '1px solid rgba(111, 200, 255, 0.34)',
+            background: 'rgba(246, 248, 255, 0.09)',
+            border: '1px solid rgba(111, 200, 255, 0.32)',
             borderRadius: 999,
             padding: '10px 20px',
             fontSize: 20,
@@ -146,8 +139,8 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
           <div
             style={{
               fontFamily: '"Thmanyah Display", "Thmanyah Sans", serif',
-              fontSize: 54,
-              lineHeight: 1.16,
+              fontSize: 52,
+              lineHeight: 1.18,
               fontWeight: 700,
               color: '#f6f8ff',
             }}
@@ -180,7 +173,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                     gap: 10,
                     padding: '12px 18px',
                     borderRadius: 14,
-                    background: isActive ? '#254cc2' : 'rgba(246, 248, 255, 0.08)',
+                    background: isActive ? '#1e3df5' : 'rgba(246, 248, 255, 0.08)',
                     border: isActive
                       ? '1.5px solid #6fc8ff'
                       : '1px solid rgba(246, 248, 255, 0.16)',
@@ -218,8 +211,8 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
           style={{
             height: 390,
             borderRadius: 22,
-            background: 'rgba(0, 7, 45, 0.72)',
-            border: '1.5px solid rgba(111, 200, 255, 0.42)',
+            background: 'rgba(0, 7, 45, 0.76)',
+            border: '1.5px solid rgba(111, 200, 255, 0.36)',
             padding: 26,
             display: 'flex',
             flexDirection: 'column',
@@ -233,20 +226,19 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 18, color: '#9edbff', fontWeight: 700 }}>
-                  {isRtl ? 'مسار الحركة الحي' : 'LIVE MOTION TRACK'}
+                  مسار الحركة الحي
                 </span>
                 <span style={{ fontSize: 16, color: '#5eaf73', fontWeight: 700, direction: 'ltr' }}>
                   1080×1920
                 </span>
               </div>
 
-              {/* Animated Khatwa 3-Step kinetic bars */}
               <div
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 14,
-                  alignItems: isRtl ? 'flex-start' : 'flex-end',
+                  alignItems: 'flex-start',
                   marginBlock: 'auto',
                 }}
               >
@@ -266,7 +258,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                         borderRadius: 12,
                         background:
                           barIdx === 0
-                            ? 'linear-gradient(90deg, #6fc8ff, #254cc2)'
+                            ? 'linear-gradient(90deg, #6fc8ff, #1e3df5)'
                             : barIdx === 1
                               ? 'linear-gradient(90deg, #254cc2, #1e3df5)'
                               : 'linear-gradient(90deg, #123499, #254cc2)',
@@ -282,16 +274,10 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                     >
                       <span>
                         {barIdx === 0
-                          ? isRtl
-                            ? 'مشهد الهوك'
-                            : 'Hook Scene'
+                          ? 'مشهد الهوك'
                           : barIdx === 1
-                            ? isRtl
-                              ? 'تايبوجرافي حركي'
-                              : 'Kinetic Type'
-                            : isRtl
-                              ? 'تزامن الإيقاع'
-                              : 'Beat Sync'}
+                            ? 'تايبوجرافي حركي'
+                            : 'تزامن الإيقاع'}
                       </span>
                       <span style={{ opacity: 0.85, fontVariantNumeric: 'tabular-nums', direction: 'ltr' }}>
                         0{barIdx + 1}s
@@ -301,7 +287,6 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                 })}
               </div>
 
-              {/* Audio waveform visualizer */}
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 42 }}>
                 {Array.from({ length: 24 }).map((_, i) => {
                   const h = 10 + Math.abs(Math.sin(frame * 0.16 + i * 0.55)) * 30;
@@ -325,7 +310,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
             <>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#6fc8ff' }} />
-                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#254cc2' }} />
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#1e3df5' }} />
                 <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#123499' }} />
                 <span style={{ fontSize: 16, color: '#9edbff', marginInlineStart: 8, direction: 'ltr' }}>
                   khatwa.skills/checkout
@@ -343,7 +328,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                   style={{
                     height: 82,
                     borderRadius: 14,
-                    background: 'linear-gradient(125deg, #123499, #254cc2)',
+                    background: 'linear-gradient(125deg, #123499, #1e3df5)',
                     padding: 16,
                     display: 'flex',
                     flexDirection: 'column',
@@ -359,40 +344,36 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                     style={{
                       height: 92,
                       borderRadius: 14,
-                      background: 'rgba(246, 248, 255, 0.1)',
-                      border: '1px solid rgba(255, 144, 232, 0.55)',
+                      background: 'rgba(230, 0, 0, 0.16)',
+                      border: '1px solid rgba(255, 118, 118, 0.55)',
                       padding: 14,
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                     }}
                   >
-                    <span style={{ fontSize: 16, color: '#ff90e8', fontWeight: 700 }}>Gumroad</span>
-                    <span style={{ fontSize: 26, fontWeight: 700, direction: 'ltr' }}>$10</span>
+                    <span style={{ fontSize: 16, color: '#ff9b9b', fontWeight: 700 }}>فودافون كاش</span>
+                    <span style={{ fontSize: 24, fontWeight: 700 }}>500 ج.م</span>
                   </div>
                   <div
                     style={{
                       height: 92,
                       borderRadius: 14,
-                      background: 'rgba(246, 248, 255, 0.1)',
-                      border: '1px solid rgba(111, 200, 255, 0.55)',
+                      background: 'rgba(124, 58, 237, 0.2)',
+                      border: '1px solid rgba(196, 181, 253, 0.55)',
                       padding: 14,
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                     }}
                   >
-                    <span style={{ fontSize: 15, color: '#6fc8ff', fontWeight: 700 }}>
-                      {isRtl ? 'كاش / إنستا باي' : 'Cash / InstaPay'}
-                    </span>
-                    <span style={{ fontSize: 24, fontWeight: 700 }}>
-                      {isRtl ? '500 ج.م' : '500 EGP'}
-                    </span>
+                    <span style={{ fontSize: 16, color: '#d8b4fe', fontWeight: 700 }}>إنستا باي</span>
+                    <span style={{ fontSize: 24, fontWeight: 700 }}>500 ج.م</span>
                   </div>
                 </div>
               </div>
               <div style={{ fontSize: 17, color: '#c4d6ff' }}>
-                {isRtl ? 'أقسام بيع مترتبة + ألوان مريحة للعين' : 'Balanced sections + verified contrast'}
+                أقسام بيع مترتبة + دفع مصري مباشر
               </div>
             </>
           )}
@@ -400,13 +381,13 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
           {variant === 'brand-system' && (
             <>
               <div style={{ fontSize: 18, color: '#9edbff', fontWeight: 700 }}>
-                {isRtl ? 'نظام هوية خطوة' : 'KHATWA TOKEN SYSTEM'}
+                نظام هوية خطوة
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBlock: 'auto' }}>
                 {[
                   { hex: '#00072D', label: 'Ink' },
                   { hex: '#123499', label: 'Cobalt' },
-                  { hex: '#254CC2', label: 'Royal' },
+                  { hex: '#1E3DF5', label: 'Royal' },
                   { hex: '#6FC8FF', label: 'Sky' },
                 ].map((swatch, idx) => {
                   const lift = Math.sin(frame * 0.1 + idx * 1.1) * 7;
@@ -441,7 +422,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, color: '#eaf8ff' }}>
                 <span>Thmanyah Display</span>
-                <span style={{ color: '#9edbff' }}>RTL + LTR</span>
+                <span style={{ color: '#9edbff' }}>عربي RTL</span>
               </div>
             </>
           )}
@@ -449,14 +430,14 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
           {variant === 'ad-storyboard' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, color: '#9edbff', fontWeight: 700 }}>
-                <span>{isRtl ? 'ستوري بورد الإعلان' : 'AD STORYBOARD'}</span>
+                <span>ستوري بورد الإعلان</span>
                 <span>00:15</span>
               </div>
               <div style={{ display: 'grid', gap: 12, marginBlock: 'auto' }}>
                 {[
-                  { sec: '00-03s', label: isRtl ? 'هوك بصري يوقف السكرول' : 'Thumb-stopping visual hook' },
-                  { sec: '03-10s', label: isRtl ? 'النتيجة شغالة قدام العين' : 'Live outcome demonstration' },
-                  { sec: '10-15s', label: isRtl ? 'عرض واضح ولينك الشراء' : 'Clear offer & direct CTA' },
+                  { sec: '00-03s', label: 'هوك بصري يوقف السكرول' },
+                  { sec: '03-10s', label: 'النتيجة شغالة قدام العين' },
+                  { sec: '10-15s', label: 'عرض واضح وخطوة شراء سريعة' },
                 ].map((shot, idx) => {
                   const highlighted = idx === activeStep;
                   return (
@@ -465,7 +446,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                       style={{
                         padding: '16px 18px',
                         borderRadius: 14,
-                        background: highlighted ? '#254cc2' : 'rgba(246, 248, 255, 0.08)',
+                        background: highlighted ? '#1e3df5' : 'rgba(246, 248, 255, 0.08)',
                         border: highlighted
                           ? '1.5px solid #6fc8ff'
                           : '1px solid rgba(246, 248, 255, 0.14)',
@@ -486,7 +467,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                 })}
               </div>
               <div style={{ fontSize: 17, color: '#5eaf73', fontWeight: 700 }}>
-                {isRtl ? 'هتتضافلك تلقائي في الباقة أول ما تنزل' : 'Auto-unlocked in your pack update'}
+                هتتضافلك تلقائي في الباقة أول ما تنزل
               </div>
             </>
           )}
@@ -509,7 +490,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
               width: `${progressPct}%`,
               height: '100%',
               borderRadius: 999,
-              background: 'linear-gradient(90deg, #254cc2, #6fc8ff)',
+              background: 'linear-gradient(90deg, #1e3df5, #6fc8ff)',
             }}
           />
         </div>

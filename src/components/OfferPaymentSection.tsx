@@ -1,133 +1,201 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { COPY } from '../config/copy';
-import { SITE_CONFIG, type Locale } from '../config/site';
+import { SITE_CONFIG } from '../config/site';
 import {
   CheckIcon,
   CopyIcon,
-  GumroadIcon,
-  InstaPayIcon,
-  VodafoneCashIcon,
+  InstaPayLogo,
+  VodafoneCashLogo,
   WhatsAppIcon,
 } from './Icons';
 
+type DirectMethod = 'vodafone' | 'instapay';
+
 interface OfferPaymentSectionProps {
-  locale: Locale;
   copied: boolean;
   onCopyPhone: () => void;
 }
 
 export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
-  locale,
   copied,
   onCopyPhone,
 }) => {
-  const t = COPY[locale].offer;
-  const whatsappUrl = SITE_CONFIG.buildWhatsappOrderUrl(undefined, locale);
+  const [method, setMethod] = useState<DirectMethod>('vodafone');
+  const isVodafone = method === 'vodafone';
+  const activeCopy = isVodafone ? COPY.offer.vodafoneCard : COPY.offer.instapayCard;
 
   return (
-    <section className="offer-drenched" id="payment" aria-labelledby="offer-heading">
-      <div className="offer-inner">
-        <h2 className="display-h2" id="offer-heading">
-          {t.title}
-        </h2>
-        <p className="lead-p" style={{ color: 'var(--sky-soft)' }}>
-          {t.subtitle}
-        </p>
+    <section id="offer" className="section-block">
+      <div className="container">
+        <div className="section-head">
+          <h2>{COPY.offer.title}</h2>
+          <p>{COPY.offer.subtitle}</p>
+        </div>
 
-        <ul className="offer-perks">
-          {t.perks.map((perk) => (
-            <li key={perk}>
-              <CheckIcon size={18} />
-              <span>{perk}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="offer-channels">
-          {/* Direct International Checkout — Gumroad ($10) */}
-          <article className="channel-panel channel-gumroad">
-            <div>
-              <div className="channel-top">
-                <GumroadIcon size={30} />
-                <span className="channel-badge">{t.gumroadCard.badge}</span>
+        {/* Single Unified 21st.dev Split Checkout Surface */}
+        <div className="checkout-surface">
+          {/* Right Column: Offer & Perks */}
+          <div className="checkout-summary">
+            <div className="checkout-price-block">
+              <div className="checkout-price-line">
+                <span className="checkout-price-now">500</span>
+                <span className="checkout-price-currency">ج.م</span>
+                <span className="checkout-price-was">بدل 950 ج.م</span>
               </div>
-
-              <h3>{t.gumroadCard.title}</h3>
-
-              <div className="channel-price">
-                <strong className="tabular ltr-inline">{t.gumroadCard.price}</strong>
-                <s className="tabular ltr-inline">{t.gumroadCard.compareAt}</s>
-              </div>
-
-              <p className="channel-desc">{t.gumroadCard.desc}</p>
+              <p className="checkout-price-meta">
+                دفع مرة واحدة · بدون اشتراك شهري · تحديثات الباقة ببلاش
+              </p>
             </div>
 
-            <div className="channel-foot">
-              <a
-                href={SITE_CONFIG.gumroadUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-ink btn-sheen"
-              >
-                <GumroadIcon size={22} />
-                <span className="tabular">{t.gumroadCard.cta}</span>
-              </a>
-              <p className="channel-note">{t.gumroadCard.note}</p>
+            <ul className="checkout-perks-list">
+              {COPY.offer.perks.map((perk) => (
+                <li key={perk}>
+                  <span className="perk-check-dot" aria-hidden="true">
+                    <CheckIcon size={13} />
+                  </span>
+                  <span>{perk}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="checkout-guarantee">
+              الدفع مباشر من موبايلك بفودافون كاش أو إنستا باي — من غير بوابات دفع ولا كروت بنكية معقدة.
             </div>
-          </article>
+          </div>
 
-          {/* Direct Local Egypt Transfer — Vodafone Cash / InstaPay (500 EGP) */}
-          <article className="channel-panel channel-local">
-            <div>
-              <div className="channel-top">
-                <span className="payment-icon-pair">
-                  <VodafoneCashIcon size={28} />
-                  <InstaPayIcon size={28} />
-                </span>
-                <span className="channel-badge">{t.localCard.badge}</span>
-              </div>
-
-              <h3>{t.localCard.title}</h3>
-
-              <div className="channel-price">
-                <strong className="tabular">{t.localCard.price}</strong>
-                <s className="tabular">{t.localCard.compareAt}</s>
-              </div>
-
-              <p className="channel-desc">{t.localCard.desc}</p>
-            </div>
-
-            <div className="transfer-box">
-              <div className="transfer-meta">
-                <span>{t.localCard.numberLabel}</span>
-                <strong className="tabular ltr-inline">{SITE_CONFIG.paymentPhoneDisplay}</strong>
-              </div>
-              <motion.button
+          {/* Left Column: Direct Egyptian Transfer Panel */}
+          <div className="checkout-transfer">
+            {/* 21st.dev Segmented Toggle with Official Brand Logos */}
+            <div className="method-switch" role="tablist" aria-label="طريقة التحويل">
+              <button
                 type="button"
-                className="copy-chip"
-                data-copied={copied ? 'true' : 'false'}
-                whileTap={{ scale: 0.94 }}
-                onClick={onCopyPhone}
+                role="tab"
+                aria-selected={isVodafone}
+                onClick={() => setMethod('vodafone')}
+                className={`method-switch-btn ${isVodafone ? 'is-active' : ''}`}
               >
-                {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                <span>{copied ? t.localCard.copiedCta : t.localCard.copyCta}</span>
-              </motion.button>
+                {isVodafone && (
+                  <motion.span
+                    layoutId="paymentMethodPill"
+                    className="method-switch-pill"
+                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                  />
+                )}
+                <span className="method-switch-label">
+                  <VodafoneCashLogo size={20} />
+                  <span>فودافون كاش</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isVodafone}
+                onClick={() => setMethod('instapay')}
+                className={`method-switch-btn ${!isVodafone ? 'is-active' : ''}`}
+              >
+                {!isVodafone && (
+                  <motion.span
+                    layoutId="paymentMethodPill"
+                    className="method-switch-pill"
+                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                  />
+                )}
+                <span className="method-switch-label">
+                  <InstaPayLogo height={16} />
+                </span>
+              </button>
             </div>
 
-            <div className="channel-foot">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-whatsapp btn-sheen"
+            {/* Active Channel Details */}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={method}
+                className="transfer-body"
+                initial={{ opacity: 0.7, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0.7, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <WhatsAppIcon size={21} />
-                <span>{t.localCard.whatsappCta}</span>
-              </a>
-              <p className="channel-note">{t.localCard.note}</p>
-            </div>
-          </article>
+                <div className="transfer-brand-row">
+                  {isVodafone ? (
+                    <div className="transfer-brand-lockup">
+                      <VodafoneCashLogo size={32} />
+                      <div>
+                        <strong>فودافون كاش</strong>
+                        <span>تحويل فوري من المحفظة</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="transfer-brand-lockup">
+                      <InstaPayLogo height={24} />
+                      <span className="transfer-brand-sub">تحويل بنكي فوري في ثواني</span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="transfer-instruction">{activeCopy.desc}</p>
+
+                {/* Transfer Number Row + Copy Button */}
+                <div className="transfer-number-row">
+                  <div className="transfer-number-meta">
+                    <span className="transfer-number-label">{activeCopy.numberLabel}</span>
+                    <span className="transfer-number-digits" dir="ltr">
+                      {SITE_CONFIG.paymentPhoneDisplay}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onCopyPhone}
+                    className={`copy-number-btn ${copied ? 'is-copied' : ''}`}
+                    aria-live="polite"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      {copied ? (
+                        <motion.span
+                          key="copied"
+                          className="copy-btn-inner"
+                          initial={{ scale: 0.85, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.85, opacity: 0 }}
+                          transition={{ duration: 0.14 }}
+                        >
+                          <CheckIcon size={16} />
+                          <span>{activeCopy.copiedCta}</span>
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="copy"
+                          className="copy-btn-inner"
+                          initial={{ scale: 0.85, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.85, opacity: 0 }}
+                          transition={{ duration: 0.14 }}
+                        >
+                          <CopyIcon size={16} />
+                          <span>{activeCopy.copyCta}</span>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </button>
+                </div>
+
+                {/* Direct WhatsApp Receipt CTA */}
+                <a
+                  href={SITE_CONFIG.buildWhatsappOrderUrl(undefined, method)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-whatsapp-full"
+                >
+                  <WhatsAppIcon size={19} />
+                  <span>{activeCopy.whatsappCta}</span>
+                </a>
+
+                <p className="transfer-footnote">{activeCopy.note}</p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
       </div>
     </section>

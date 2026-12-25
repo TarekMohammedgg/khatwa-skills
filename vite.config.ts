@@ -8,7 +8,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          three: ['three'],
           remotion: ['remotion', '@remotion/player'],
           motion: ['motion'],
         },
