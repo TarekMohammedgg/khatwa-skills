@@ -196,9 +196,9 @@ export const App: React.FC = () => {
                 <span className="hl">
                   <motion.span
                     className="hl-inner"
-                    initial={{ y: '108%', opacity: 0 }}
-                    animate={{ y: '0%', opacity: 1 }}
-                    transition={{ duration: 0.72, delay: 0.05, ease: EASE_EXPO }}
+                    initial={{ y: 20 }}
+                    animate={{ y: 0 }}
+                    transition={{ duration: 0.55, delay: 0.02, ease: EASE_EXPO }}
                   >
                     {t.hero.line1Start}{' '}
                     <span className="accent">{t.hero.line1Accent}</span>
@@ -207,9 +207,9 @@ export const App: React.FC = () => {
                 <span className="hl">
                   <motion.span
                     className="hl-inner"
-                    initial={{ y: '108%', opacity: 0 }}
-                    animate={{ y: '0%', opacity: 1 }}
-                    transition={{ duration: 0.72, delay: 0.16, ease: EASE_EXPO }}
+                    initial={{ y: 20 }}
+                    animate={{ y: 0 }}
+                    transition={{ duration: 0.55, delay: 0.08, ease: EASE_EXPO }}
                   >
                     {t.hero.line2}
                   </motion.span>
@@ -217,9 +217,9 @@ export const App: React.FC = () => {
                 <span className="hl">
                   <motion.span
                     className="hl-inner"
-                    initial={{ y: '108%', opacity: 0 }}
-                    animate={{ y: '0%', opacity: 1 }}
-                    transition={{ duration: 0.72, delay: 0.27, ease: EASE_EXPO }}
+                    initial={{ y: 20 }}
+                    animate={{ y: 0 }}
+                    transition={{ duration: 0.55, delay: 0.14, ease: EASE_EXPO }}
                   >
                     {t.hero.line3Prefix}{' '}
                     <span className="word-rotator" aria-live="polite">
@@ -245,9 +245,9 @@ export const App: React.FC = () => {
 
               <motion.p
                 className="hero-subtitle"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, delay: 0.36, ease: EASE_EXPO }}
+                initial={{ y: 12 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.5, delay: 0.16, ease: EASE_EXPO }}
               >
                 {t.hero.subtitle}
               </motion.p>
@@ -255,9 +255,9 @@ export const App: React.FC = () => {
               {/* Direct separate payment buttons — NO modal */}
               <motion.div
                 className="hero-pay-actions"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, delay: 0.46, ease: EASE_EXPO }}
+                initial={{ y: 10 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.45, delay: 0.2, ease: EASE_EXPO }}
               >
                 <a
                   href={SITE_CONFIG.gumroadUrl}
@@ -281,9 +281,9 @@ export const App: React.FC = () => {
               {/* Direct inline quick-transfer bar for Egypt buyers */}
               <motion.div
                 className="quick-transfer-strip"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, delay: 0.56, ease: EASE_EXPO }}
+                initial={{ y: 10 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.45, delay: 0.24, ease: EASE_EXPO }}
               >
                 <div className="quick-transfer-info">
                   <span>{t.hero.quickTransferLabel}</span>
@@ -321,7 +321,7 @@ export const App: React.FC = () => {
             <motion.div
               className="hero-stage"
               style={{ y: stageY }}
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 1, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.85, delay: 0.14, ease: EASE_EXPO }}
             >
@@ -361,7 +361,7 @@ export const App: React.FC = () => {
             <motion.div
               className="section-head"
               style={{ marginBottom: 0 }}
-              initial={{ opacity: 0, y: 22 }}
+              initial={{ opacity: 1, y: 22 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.6, ease: EASE_EXPO }}
@@ -383,7 +383,7 @@ export const App: React.FC = () => {
                     <motion.span
                       key={platform.name}
                       className="platform-pill"
-                      initial={{ opacity: 0, y: 14 }}
+                      initial={{ opacity: 1, y: 14 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true, amount: 0.3 }}
                       transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_EXPO }}
@@ -419,7 +419,7 @@ export const App: React.FC = () => {
           <div className="shell">
             <motion.div
               className="section-head"
-              initial={{ opacity: 0, y: 22 }}
+              initial={{ opacity: 1, y: 22 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.6, ease: EASE_EXPO }}
@@ -433,7 +433,7 @@ export const App: React.FC = () => {
                 <motion.div
                   key={row.oldWay}
                   className="why-row"
-                  initial={{ opacity: 0, x: locale === 'ar' ? 18 : -18 }}
+                  initial={{ opacity: 1, x: locale === 'ar' ? 18 : -18 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.5, delay: idx * 0.07, ease: EASE_EXPO }}
@@ -446,7 +446,7 @@ export const App: React.FC = () => {
 
             <motion.div
               className="why-bottom-note"
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 1, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ duration: 0.55, ease: EASE_EXPO }}
@@ -469,7 +469,7 @@ export const App: React.FC = () => {
                 <motion.div
                   key={item.value}
                   className="proof-item"
-                  initial={{ opacity: 0, y: 22 }}
+                  initial={{ opacity: 1, y: 22 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.55, delay: idx * 0.08, ease: EASE_EXPO }}
@@ -494,7 +494,7 @@ export const App: React.FC = () => {
                 <motion.li
                   key={step.num}
                   className="step-card"
-                  initial={{ opacity: 0, y: 24 }}
+                  initial={{ opacity: 1, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.25 }}
                   transition={{ duration: 0.55, delay: idx * 0.09, ease: EASE_EXPO }}
@@ -531,7 +531,7 @@ export const App: React.FC = () => {
                 <motion.article
                   key={item.title}
                   className="deliverable-item"
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 1, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.25 }}
                   transition={{ duration: 0.5, delay: idx * 0.06, ease: EASE_EXPO }}
@@ -550,7 +550,7 @@ export const App: React.FC = () => {
             <motion.div
               className="services-banner"
               id="services"
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 1, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.25 }}
               transition={{ duration: 0.6, ease: EASE_EXPO }}

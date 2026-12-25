@@ -19,7 +19,7 @@ export const IncomeCalculator: React.FC<IncomeCalculatorProps> = ({ locale }) =>
     <motion.div
       className="calc-panel"
       aria-labelledby="calc-heading"
-      initial={{ opacity: 0, y: 26 }}
+      initial={{ opacity: 1, y: 22 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.25 }}
       transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}

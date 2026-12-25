@@ -30,7 +30,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
       <div className="shell">
         <motion.div
           className="section-head"
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 1, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
@@ -52,7 +52,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
           {/* Card 1: International Payment via Gumroad ($10) */}
           <motion.article
             className="pay-card pay-card-gumroad"
-            initial={{ opacity: 0, y: 26 }}
+            initial={{ opacity: 1, y: 26 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -93,7 +93,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
           {/* Card 2: Egypt Local Payment via Vodafone Cash / InstaPay (500 EGP) */}
           <motion.article
             className="pay-card pay-card-local"
-            initial={{ opacity: 0, y: 26 }}
+            initial={{ opacity: 1, y: 26 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}

@@ -64,7 +64,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
       <div className="shell">
         <motion.div
           className="section-head"
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 1, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.35 }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
@@ -87,7 +87,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
                   aria-selected={isSelected}
                   className="skill-tab-btn"
                   style={{ position: 'relative', overflow: 'hidden' }}
-                  initial={{ opacity: 0, y: 18 }}
+                  initial={{ opacity: 1, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.25 }}
                   transition={{ duration: 0.5, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
@@ -133,7 +133,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ locale }) => {
           <motion.div
             className="skill-stage-panel"
             id="showcase"
-            initial={{ opacity: 0, y: 26 }}
+            initial={{ opacity: 1, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
