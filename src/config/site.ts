@@ -23,8 +23,8 @@ export const SITE_CONFIG = {
   // Helper to build prefilled WhatsApp links
   buildWhatsappOrderUrl(skillTitle?: string, locale: Locale = 'ar'): string {
     const arMsg = skillTitle
-      ? `أهلاً خطوة، حولت 500 جنيه (فودافون كاش / إنستا باي) على رقم 01063519131 للحصول على: ${skillTitle}. هبعت الإيصال دلوقتي.`
-      : `أهلاً خطوة، حولت 500 جنيه (فودافون كاش / إنستا باي) على رقم 01063519131 للحصول على ملف المهارة. هبعت الإيصال دلوقتي.`;
+      ? `أهلاً خطوة، حوّلت 500 جنيه (فودافون كاش / إنستا باي) على رقم 01063519131 عشان أستلم: ${skillTitle}. هبعت الإيصال دلوقتي.`
+      : `أهلاً خطوة، حوّلت 500 جنيه (فودافون كاش / إنستا باي) على رقم 01063519131 عشان أستلم ملف المهارة. هبعت الإيصال دلوقتي.`;
     const enMsg = skillTitle
       ? `Hi Khatwa, I transferred 500 EGP (Vodafone Cash / InstaPay) to 01063519131 for: ${skillTitle}. Sending the transfer receipt now.`
       : `Hi Khatwa, I transferred 500 EGP (Vodafone Cash / InstaPay) to 01063519131 for the Khatwa Skill file. Sending the receipt now.`;
@@ -36,7 +36,7 @@ export const SITE_CONFIG = {
   buildWhatsappServiceUrl(serviceLabel: string, locale: Locale = 'ar'): string {
     const msg =
       locale === 'ar'
-        ? `أهلاً خطوة، محتاج أستفسر عن خدمة: ${serviceLabel}`
+        ? `أهلاً خطوة، كنت حابب أستفسر عن خدمة: ${serviceLabel}`
         : `Hi Khatwa, I would like to inquire about: ${serviceLabel}`;
     return `https://wa.me/${this.whatsappInternational}?text=${encodeURIComponent(msg)}`;
   },

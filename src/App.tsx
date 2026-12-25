@@ -38,12 +38,12 @@ const DELIVERABLE_ICONS = [
 ];
 
 const MARQUEE_ITEMS_AR = [
-  'ملف مهارة جاهز للتحميل',
+  'ملف مهارة جاهز تحمّله على طول',
   'دفع مرة واحدة مدى الحياة',
-  'تحديثات مجانية لكل مهارة جديدة',
-  'Gumroad — \u2066$10\u2069',
+  'تحديثات ببلاش لكل مهارة جديدة',
   'فودافون كاش / إنستا باي — 500 ج.م',
-  'تشتغل مع Claude و Codex و Antigravity',
+  'Gumroad — \u2066$10\u2069',
+  'شغالة على Claude و Codex و Antigravity',
 ];
 
 const MARQUEE_ITEMS_EN = [
@@ -149,21 +149,21 @@ export const App: React.FC = () => {
             target: 4,
             prefix: '',
             suffix: '+',
-            label: 'مهارات متكاملة في الباقة المتجددة',
+            label: 'مهارات جاهزة ولسه بنزود في الباقة',
           },
           {
             key: 'install',
             target: 2,
             prefix: '',
             suffix: ' د',
-            label: 'تثبيت مباشر بملف مهارة واحد بدون تعقيد',
+            label: 'تشغيل مباشر بملف واحد من غير تعقيد',
           },
           {
             key: 'price',
             target: 500,
             prefix: '',
             suffix: ' ج.م',
-            label: 'أو \u2066$10\u2069 — دفع مرة واحدة مدى الحياة',
+            label: 'أو \u2066$10\u2069 — مرة واحدة وبتاعتك مدى الحياة',
           },
         ]
       : [

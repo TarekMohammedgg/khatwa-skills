@@ -392,7 +392,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                 </div>
               </div>
               <div style={{ fontSize: 17, color: '#c4d6ff' }}>
-                {isRtl ? 'أقسام تحويل متوازنة + تباين مضمون' : 'Balanced sections + verified contrast'}
+                {isRtl ? 'أقسام بيع مترتبة + ألوان مريحة للعين' : 'Balanced sections + verified contrast'}
               </div>
             </>
           )}
@@ -454,9 +454,9 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
               </div>
               <div style={{ display: 'grid', gap: 12, marginBlock: 'auto' }}>
                 {[
-                  { sec: '00-03s', label: isRtl ? 'هوك بصري يوقف التمرير' : 'Thumb-stopping visual hook' },
-                  { sec: '03-10s', label: isRtl ? 'إثبات النتيجة في التطبيق' : 'Live outcome demonstration' },
-                  { sec: '10-15s', label: isRtl ? 'عرض مباشر مع رابط الشراء' : 'Clear offer & direct CTA' },
+                  { sec: '00-03s', label: isRtl ? 'هوك بصري يوقف السكرول' : 'Thumb-stopping visual hook' },
+                  { sec: '03-10s', label: isRtl ? 'النتيجة شغالة قدام العين' : 'Live outcome demonstration' },
+                  { sec: '10-15s', label: isRtl ? 'عرض واضح ولينك الشراء' : 'Clear offer & direct CTA' },
                 ].map((shot, idx) => {
                   const highlighted = idx === activeStep;
                   return (
@@ -486,7 +486,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                 })}
               </div>
               <div style={{ fontSize: 17, color: '#5eaf73', fontWeight: 700 }}>
-                {isRtl ? 'تضاف تلقائياً للباقة عند الإطلاق' : 'Auto-unlocked in your pack update'}
+                {isRtl ? 'هتتضافلك تلقائي في الباقة أول ما تنزل' : 'Auto-unlocked in your pack update'}
               </div>
             </>
           )}
