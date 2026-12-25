@@ -1,0 +1,1594 @@
+@font-face {
+  font-family: 'Thmanyah Display';
+  src: url('/fonts/thmanyah-display-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Thmanyah Display';
+  src: url('/fonts/thmanyah-display-black.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: url('/fonts/thmanyah-sans-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: url('/fonts/thmanyah-sans-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: url('/fonts/thmanyah-sans-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Khatwa Agency established navy & cobalt palette */
+  --ink: #00072d;
+  --blue-deep: #051650;
+  --blue-mid: #0a2472;
+  --blue-cobalt: #123499;
+  --blue-royal: #254cc2;
+  --blue-electric: #1e3df5;
+  --sky-glow: #6fc8ff;
+  --sky-soft: #eaf8ff;
+
+  --paper: #e7ecfb;
+  --white: #f6f8ff;
+  --sand: #d9e1f5;
+
+  --ink-muted-dark: #c0d2fa;
+  --ink-muted-light: #243568;
+  --line-dark: rgba(231, 236, 251, 0.16);
+  --line-light: rgba(0, 7, 45, 0.14);
+
+  --emerald: #5eaf73;
+  --emerald-dark: #153f28;
+  --whatsapp: #25d366;
+  --whatsapp-ink: #032110;
+
+  --shell: min(1200px, calc(100% - 48px));
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+
+  --space-section: clamp(4.75rem, 8vw, 7.5rem);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: var(--blue-royal) var(--ink);
+  scrollbar-width: thin;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--white);
+  font-family: 'Thmanyah Sans', system-ui, -apple-system, sans-serif;
+  font-size: 16.5px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--blue-royal);
+  color: var(--white);
+}
+
+h1,
+h2 {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-weight: 700;
+  margin: 0;
+  text-wrap: balance;
+  font-feature-settings: 'salt' 1, 'kern' 1, 'liga' 1, 'calt' 1;
+}
+
+h3,
+h4 {
+  font-family: 'Thmanyah Sans', system-ui, sans-serif;
+  font-weight: 700;
+  margin: 0;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky-glow);
+  outline-offset: 3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.ltr-inline {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  inset-inline-start: 16px;
+  z-index: 100;
+  padding: 12px 18px;
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+.shell {
+  width: var(--shell);
+  margin-inline: auto;
+}
+
+/* =========================================================
+   HEADER — Khatwa unified royal gradient topbar
+   ========================================================= */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: linear-gradient(90deg, #0c3974 0%, var(--blue-deep) 52%, var(--ink) 100%);
+  border-bottom: 1px solid rgba(231, 236, 251, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.header-inner {
+  width: var(--shell);
+  margin-inline: auto;
+  min-height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.brand-wordmark {
+  height: 44px;
+  width: auto;
+  display: block;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.header-nav a {
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--paper);
+  padding-block: 8px;
+  transition: color 0.2s ease;
+}
+
+.header-nav a:hover {
+  color: var(--sky-glow);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(246, 248, 255, 0.1);
+  border: 1px solid rgba(231, 236, 251, 0.22);
+  color: var(--white);
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: background 0.2s ease, transform 0.2s var(--ease-out-expo);
+}
+
+.lang-toggle:hover {
+  background: rgba(246, 248, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+/* =========================================================
+   BUTTONS — Khatwa tactile motion grammar
+   ========================================================= */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  font-weight: 700;
+  font-size: 0.98rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    transform 0.26s var(--ease-out-expo),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-sm {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  font-size: 0.9rem;
+}
+
+/* Gumroad high-contrast primary button */
+.btn-gumroad {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.btn-gumroad:hover {
+  background: var(--sky-soft);
+}
+
+/* Local Vodafone Cash / InstaPay primary Khatwa Royal button */
+.btn-local {
+  background: var(--blue-royal);
+  color: var(--white);
+}
+
+.btn-local:hover {
+  background: var(--blue-electric);
+}
+
+/* WhatsApp direct confirmation button */
+.btn-whatsapp {
+  background: var(--whatsapp);
+  color: var(--whatsapp-ink);
+}
+
+.btn-whatsapp:hover {
+  background: #3be078;
+}
+
+.btn-outline-dark {
+  background: rgba(246, 248, 255, 0.08);
+  border-color: rgba(231, 236, 251, 0.26);
+  color: var(--white);
+}
+
+.btn-outline-dark:hover {
+  background: rgba(246, 248, 255, 0.16);
+}
+
+.btn-outline-light {
+  background: var(--white);
+  border-color: rgba(0, 7, 45, 0.18);
+  color: var(--ink);
+}
+
+.btn-outline-light:hover {
+  background: var(--ink);
+  color: var(--white);
+  border-color: var(--ink);
+}
+
+/* =========================================================
+   HERO — Deep Navy Stage + Live Three.js 3D Glass Steps
+   ========================================================= */
+.hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 58% at 15% 18%, rgba(43, 150, 255, 0.24), transparent 65%),
+    radial-gradient(ellipse 56% 52% at 86% 84%, rgba(30, 61, 245, 0.3), transparent 68%),
+    linear-gradient(158deg, var(--ink) 0%, var(--blue-deep) 52%, var(--blue-mid) 100%);
+  padding-block: clamp(2.8rem, 5vw, 4.75rem) clamp(3.5rem, 6vw, 5.5rem);
+  border-bottom: 1px solid var(--line-dark);
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: center;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.hero-title {
+  font-size: clamp(2.75rem, 4.9vw, 4.95rem);
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+
+.hero-title .hl {
+  display: block;
+}
+
+.hero-title .accent {
+  position: relative;
+  display: inline-block;
+  padding-inline: 0.18em;
+  margin-inline: 0.08em;
+  color: var(--sky-glow);
+}
+
+/* Khatwa signature camera focus-lock corner brackets */
+.hero-title .accent::after {
+  content: '';
+  position: absolute;
+  inset: 0.14em -0.04em 0.08em;
+  pointer-events: none;
+  --b: 0.2em;
+  --t: 0.045em;
+  background:
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 0 0 / var(--b) var(--t),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 0 0 / var(--t) var(--b),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 100% 0 / var(--b) var(--t),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 100% 0 / var(--t) var(--b),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 0 100% / var(--b) var(--t),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 0 100% / var(--t) var(--b),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 100% 100% / var(--b) var(--t),
+    linear-gradient(var(--sky-soft), var(--sky-soft)) 100% 100% / var(--t) var(--b);
+  background-repeat: no-repeat;
+}
+
+.word-rotator {
+  display: inline-grid;
+  vertical-align: bottom;
+  overflow: hidden;
+  padding-inline: 0.08em;
+}
+
+.word-rotator > span {
+  grid-area: 1 / 1;
+  color: var(--sky-soft);
+  transition: transform 0.45s var(--ease-out-expo), opacity 0.35s ease;
+}
+
+.word-rotator > span[data-state='current'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.word-rotator > span[data-state='past'] {
+  opacity: 0;
+  transform: translate3d(0, -108%, 0);
+}
+
+.word-rotator > span[data-state='next'] {
+  opacity: 0;
+  transform: translate3d(0, 108%, 0);
+}
+
+.hero-subtitle {
+  font-size: clamp(1.04rem, 1.35vw, 1.2rem);
+  line-height: 1.78;
+  color: var(--ink-muted-dark);
+  max-width: 56ch;
+}
+
+/* Direct dual payment buttons right in the hero (NO modal) */
+.hero-pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.hero-pay-actions .btn {
+  min-height: 56px;
+  padding-inline: 22px;
+  font-size: 1rem;
+}
+
+.payment-icon-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Inline quick local transfer strip right under Hero CTAs */
+.quick-transfer-strip {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-card);
+  background: rgba(0, 7, 45, 0.56);
+  border: 1px solid rgba(111, 200, 255, 0.28);
+  max-width: 640px;
+}
+
+.quick-transfer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quick-transfer-info span {
+  font-size: 0.86rem;
+  color: var(--ink-muted-dark);
+}
+
+.quick-transfer-number {
+  font-size: 1.24rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--white);
+}
+
+.quick-transfer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(111, 200, 255, 0.36);
+  background: rgba(37, 76, 194, 0.34);
+  color: var(--white);
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.copy-pill:hover {
+  background: rgba(37, 76, 194, 0.6);
+}
+
+.copy-pill[data-copied='true'] {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: var(--ink);
+}
+
+/* Three.js 3D Stage wrapper */
+.hero-stage {
+  position: relative;
+  min-height: 460px;
+  height: clamp(410px, 52vh, 540px);
+  border-radius: var(--radius-panel);
+  background: radial-gradient(circle at 52% 46%, rgba(37, 76, 194, 0.32), rgba(0, 7, 45, 0.45) 72%);
+  border: 1px solid rgba(111, 200, 255, 0.22);
+  overflow: hidden;
+}
+
+.hero-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.hero-stage-caption {
+  position: absolute;
+  inset-inline: 18px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: rgba(0, 7, 45, 0.72);
+  border: 1px solid rgba(231, 236, 251, 0.16);
+  font-size: 0.85rem;
+  color: var(--ink-muted-dark);
+  pointer-events: none;
+}
+
+.hero-stage-caption strong {
+  color: var(--white);
+  font-weight: 700;
+}
+
+/* =========================================================
+   LIGHT SURFACE — Power & Compatibility (Taqqa `pow`)
+   ========================================================= */
+.band-light {
+  background: var(--paper);
+  color: var(--ink);
+  padding-block: var(--space-section);
+}
+
+.band-dark {
+  background: linear-gradient(168deg, var(--ink) 0%, var(--blue-deep) 55%, var(--ink) 100%);
+  color: var(--white);
+  padding-block: var(--space-section);
+}
+
+.band-cobalt {
+  background: linear-gradient(128deg, var(--blue-deep) 0%, var(--blue-cobalt) 48%, var(--blue-royal) 100%);
+  color: var(--white);
+  padding-block: clamp(3.5rem, 6vw, 5.25rem);
+}
+
+.section-head {
+  max-width: 760px;
+  margin-bottom: clamp(2.2rem, 4vw, 3.25rem);
+}
+
+.section-head h2 {
+  font-size: clamp(2.15rem, 4vw, 3.45rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+
+.section-head p {
+  margin-top: 14px;
+  font-size: clamp(1.02rem, 1.3vw, 1.16rem);
+  line-height: 1.75;
+  max-width: 62ch;
+}
+
+.band-light .section-head p {
+  color: var(--ink-muted-light);
+}
+
+.band-dark .section-head p,
+.band-cobalt .section-head p {
+  color: var(--ink-muted-dark);
+}
+
+.power-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(28px, 4.5vw, 60px);
+  align-items: center;
+}
+
+.compat-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.compat-group-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-muted-light);
+  margin-bottom: 10px;
+  display: block;
+}
+
+.platform-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.platform-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 16px;
+  border-radius: var(--radius-control);
+  background: var(--white);
+  border: 1px solid var(--line-light);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.platform-pill svg {
+  color: var(--blue-royal);
+}
+
+.device-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.device-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--sand);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* =========================================================
+   REMOTION LIVE SHOWCASE & SKILLS COLLECTION
+   ========================================================= */
+.showcase-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: clamp(22px, 3.2vw, 36px);
+  align-items: start;
+}
+
+.skill-selector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skill-tab-btn {
+  width: 100%;
+  text-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border-radius: var(--radius-card);
+  background: rgba(246, 248, 255, 0.05);
+  border: 1px solid var(--line-dark);
+  color: var(--white);
+  transition: background 0.22s ease, border-color 0.22s ease, transform 0.22s var(--ease-out-expo);
+}
+
+.skill-tab-btn:hover {
+  background: rgba(246, 248, 255, 0.1);
+}
+
+.skill-tab-btn[aria-selected='true'] {
+  background: var(--blue-mid);
+  border-color: var(--sky-glow);
+}
+
+.skill-tab-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.skill-tab-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.06rem;
+}
+
+.skill-tab-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(111, 200, 255, 0.14);
+  color: var(--sky-glow);
+  flex-shrink: 0;
+}
+
+.skill-tab-btn[aria-selected='true'] .skill-tab-icon {
+  background: var(--blue-royal);
+  color: var(--white);
+}
+
+.status-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-pill[data-status='available'] {
+  background: rgba(94, 175, 115, 0.2);
+  color: #a4ebb6;
+}
+
+.status-pill[data-status='coming-soon'] {
+  background: rgba(111, 200, 255, 0.16);
+  color: var(--sky-glow);
+}
+
+.skill-tab-summary {
+  font-size: 0.92rem;
+  line-height: 1.62;
+  color: var(--ink-muted-dark);
+}
+
+.skill-stage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.remotion-frame-shell {
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  border: 1px solid rgba(111, 200, 255, 0.3);
+  background: var(--ink);
+}
+
+.remotion-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: rgba(5, 22, 80, 0.92);
+  border-bottom: 1px solid var(--line-dark);
+  font-size: 0.88rem;
+}
+
+.remotion-file-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sky-soft);
+  font-weight: 700;
+}
+
+.remotion-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(246, 248, 255, 0.12);
+  border: 1px solid rgba(231, 236, 251, 0.2);
+  color: var(--white);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.remotion-play-btn:hover {
+  background: rgba(246, 248, 255, 0.22);
+}
+
+.remotion-player-wrap {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: var(--ink);
+}
+
+.skill-detail-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px;
+  border-radius: var(--radius-card);
+  background: rgba(246, 248, 255, 0.06);
+  border: 1px solid var(--line-dark);
+}
+
+.skill-highlights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.skill-highlights li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: var(--sky-soft);
+  line-height: 1.5;
+}
+
+.skill-highlights svg {
+  color: var(--emerald);
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.skill-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-dark);
+}
+
+.showcase-roadmap-note {
+  margin-top: 20px;
+  font-size: 0.94rem;
+  color: var(--ink-muted-dark);
+}
+
+/* =========================================================
+   WHY COMPARISON (Taqqa `why` — asymmetric editorial rows)
+   ========================================================= */
+.why-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line-light);
+}
+
+.why-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(16px, 3vw, 40px);
+  align-items: baseline;
+  padding-block: 24px;
+  border-bottom: 1px solid var(--line-light);
+}
+
+.why-old {
+  font-size: 1.04rem;
+  color: var(--ink-muted-light);
+  text-decoration: line-through;
+  text-decoration-color: rgba(0, 7, 45, 0.42);
+  text-decoration-thickness: 1.5px;
+}
+
+.why-new {
+  font-size: clamp(1.1rem, 1.55vw, 1.32rem);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.why-bottom-note {
+  margin-top: 28px;
+  padding: 18px 22px;
+  border-radius: var(--radius-card);
+  background: var(--blue-deep);
+  color: var(--white);
+  font-size: 1.08rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.why-bottom-note svg {
+  color: var(--sky-glow);
+  flex-shrink: 0;
+}
+
+/* =========================================================
+   PROOF BAND (Khatwa Cobalt Strip)
+   ========================================================= */
+.proof-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 36px);
+  margin-top: 28px;
+}
+
+.proof-item {
+  padding-top: 20px;
+  border-top: 1px solid rgba(231, 236, 251, 0.28);
+}
+
+.proof-value {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: clamp(2rem, 3.3vw, 2.95rem);
+  font-weight: 700;
+  color: var(--white);
+  line-height: 1.15;
+}
+
+.proof-label {
+  margin-top: 10px;
+  font-size: 0.98rem;
+  color: var(--sky-soft);
+  line-height: 1.6;
+}
+
+/* =========================================================
+   3 STEPS + ROI CALCULATOR (Light Paper Surface)
+   ========================================================= */
+.steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.step-card {
+  padding: 28px 24px;
+  border-radius: var(--radius-card);
+  background: var(--white);
+  border: 1px solid var(--line-light);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.step-num {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.step-card h3 {
+  font-size: 1.24rem;
+  color: var(--ink);
+}
+
+.step-card p {
+  font-size: 0.96rem;
+  color: var(--ink-muted-light);
+  line-height: 1.72;
+}
+
+/* ROI Calculator Panel */
+.calc-panel {
+  margin-top: clamp(3.5rem, 6vw, 5.25rem);
+  padding: clamp(28px, 4vw, 44px);
+  border-radius: var(--radius-panel);
+  background: var(--ink);
+  color: var(--white);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: center;
+}
+
+.calc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.calc-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calc-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calc-slider-head label {
+  font-size: 0.98rem;
+  color: var(--ink-muted-dark);
+  font-weight: 600;
+}
+
+.calc-slider-head strong {
+  font-size: 1.25rem;
+  color: var(--white);
+}
+
+.calc-range {
+  width: 100%;
+  accent-color: var(--sky-glow);
+  height: 6px;
+  cursor: pointer;
+}
+
+.calc-output {
+  padding: 28px;
+  border-radius: var(--radius-card);
+  background: linear-gradient(145deg, var(--blue-mid), var(--blue-cobalt));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calc-output-label {
+  font-size: 0.95rem;
+  color: var(--sky-soft);
+  font-weight: 600;
+}
+
+.calc-output-figure {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: clamp(2.5rem, 4.4vw, 3.8rem);
+  line-height: 1.08;
+  font-weight: 700;
+  color: var(--white);
+}
+
+.calc-output-sub {
+  font-size: 1rem;
+  color: var(--sky-glow);
+  font-weight: 700;
+}
+
+.calc-disclaimer {
+  margin-top: 8px;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--ink-muted-dark);
+}
+
+/* =========================================================
+   DUAL PAYMENT & OFFER SECTION (Direct Buttons, NO Modal)
+   ========================================================= */
+.offer-perks-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  list-style: none;
+  margin: 0 0 32px;
+  padding: 0;
+}
+
+.offer-perks-strip li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+  color: var(--sky-soft);
+  font-weight: 600;
+}
+
+.offer-perks-strip svg {
+  color: var(--emerald);
+  flex-shrink: 0;
+}
+
+.payment-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+.pay-card {
+  padding: clamp(24px, 3.2vw, 34px);
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.pay-card-gumroad {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.pay-card-local {
+  background: linear-gradient(155deg, var(--blue-mid) 0%, var(--blue-cobalt) 100%);
+  color: var(--white);
+  border: 1px solid rgba(111, 200, 255, 0.34);
+}
+
+.pay-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.pay-brand-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pay-channel-tag {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pay-card-gumroad .pay-channel-tag {
+  background: var(--paper);
+  color: var(--blue-cobalt);
+}
+
+.pay-card-local .pay-channel-tag {
+  background: rgba(246, 248, 255, 0.14);
+  color: var(--sky-soft);
+}
+
+.pay-card h3 {
+  font-size: clamp(1.45rem, 2.2vw, 1.8rem);
+  margin-top: 12px;
+}
+
+.pay-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.pay-price-main {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: clamp(2.5rem, 4vw, 3.4rem);
+  line-height: 1;
+  font-weight: 700;
+}
+
+.pay-price-old {
+  font-size: 1.15rem;
+  text-decoration: line-through;
+  opacity: 0.56;
+}
+
+.pay-card-desc {
+  margin-top: 12px;
+  font-size: 0.98rem;
+  line-height: 1.72;
+}
+
+.pay-card-gumroad .pay-card-desc {
+  color: var(--ink-muted-light);
+}
+
+.pay-card-local .pay-card-desc {
+  color: var(--ink-muted-dark);
+}
+
+.transfer-number-box {
+  padding: 16px 18px;
+  border-radius: var(--radius-card);
+  background: rgba(0, 7, 45, 0.56);
+  border: 1px solid rgba(111, 200, 255, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.transfer-number-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.transfer-number-meta span {
+  font-size: 0.82rem;
+  color: var(--ink-muted-dark);
+}
+
+.transfer-number-meta strong {
+  font-size: 1.48rem;
+  letter-spacing: 0.05em;
+  color: var(--white);
+}
+
+.pay-card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pay-card-footer .btn {
+  width: 100%;
+  min-height: 56px;
+}
+
+.pay-card-note {
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.pay-card-gumroad .pay-card-note {
+  color: var(--ink-muted-light);
+}
+
+.pay-card-local .pay-card-note {
+  color: var(--ink-muted-dark);
+}
+
+/* =========================================================
+   DELIVERABLES, AGENCY SERVICES & FAQ (Light Paper)
+   ========================================================= */
+.deliverables-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.deliverable-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--white);
+  border: 1px solid var(--line-light);
+}
+
+.deliverable-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--blue-royal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.deliverable-item h3 {
+  font-size: 1.15rem;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.deliverable-item p {
+  font-size: 0.95rem;
+  color: var(--ink-muted-light);
+  line-height: 1.68;
+}
+
+.services-banner {
+  margin-top: clamp(3.5rem, 6vw, 5.25rem);
+  padding: clamp(28px, 4vw, 44px);
+  border-radius: var(--radius-panel);
+  background: linear-gradient(125deg, var(--blue-deep) 0%, var(--blue-cobalt) 62%, var(--blue-royal) 100%);
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.services-banner h2 {
+  font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+}
+
+.services-banner p {
+  color: var(--ink-muted-dark);
+  max-width: 56ch;
+}
+
+.service-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.service-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  background: rgba(246, 248, 255, 0.12);
+  border: 1px solid rgba(231, 236, 251, 0.24);
+  color: var(--white);
+  font-weight: 700;
+  font-size: 0.94rem;
+  transition: background 0.2s ease, transform 0.2s var(--ease-out-expo);
+}
+
+.service-pill-link:hover {
+  background: var(--white);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+/* FAQ Accordion */
+.faq-wrap {
+  margin-top: clamp(3.5rem, 6vw, 5.25rem);
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(24px, 5vw, 56px);
+  align-items: start;
+}
+
+.faq-wrap h2 {
+  font-size: clamp(2rem, 3.4vw, 2.95rem);
+  color: var(--ink);
+}
+
+.faq-list {
+  border-top: 1px solid var(--line-light);
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--line-light);
+}
+
+.faq-trigger {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 22px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  text-align: start;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+
+.faq-chevron {
+  flex-shrink: 0;
+  color: var(--blue-royal);
+  transition: transform 0.26s var(--ease-out-expo);
+}
+
+.faq-trigger[aria-expanded='true'] .faq-chevron {
+  transform: rotate(180deg);
+}
+
+.faq-answer {
+  padding: 0 0 22px;
+  color: var(--ink-muted-light);
+  font-size: 0.98rem;
+  line-height: 1.78;
+  max-width: 66ch;
+}
+
+/* =========================================================
+   FOOTER + MOBILE STICKY DUAL-PAYMENT BAR
+   ========================================================= */
+.site-footer {
+  background: var(--ink);
+  color: var(--white);
+  border-top: 1px solid var(--line-dark);
+  padding-block: 48px 56px;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.footer-brand p {
+  font-size: 0.94rem;
+  color: var(--ink-muted-dark);
+  max-width: 44ch;
+}
+
+.footer-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.footer-meta small {
+  color: var(--ink-muted-dark);
+  font-size: 0.88rem;
+}
+
+.mobile-pay-dock {
+  display: none;
+}
+
+/* =========================================================
+   RESPONSIVE BREAKPOINTS
+   ========================================================= */
+@media (max-width: 1024px) {
+  .hero-grid,
+  .power-layout,
+  .showcase-grid,
+  .calc-panel,
+  .payment-cards-grid,
+  .faq-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-stage {
+    min-height: 340px;
+    height: 360px;
+  }
+
+  .steps-list,
+  .proof-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .skill-highlights {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --shell: min(100% - 32px, 720px);
+  }
+
+  .header-nav {
+    display: none;
+  }
+
+  .header-cta-desktop {
+    display: none;
+  }
+
+  .brand-wordmark {
+    height: 38px;
+  }
+
+  .why-row,
+  .deliverables-list {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .remotion-toolbar {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .remotion-file-tag {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.82rem;
+  }
+
+  .remotion-file-tag > span:first-of-type {
+    display: none;
+  }
+
+  .remotion-file-tag .ltr-inline {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .remotion-play-btn {
+    flex-shrink: 0;
+  }
+
+  .hero-pay-actions {
+    flex-direction: column;
+  }
+
+  .hero-pay-actions .btn {
+    width: 100%;
+  }
+
+  .footer-meta {
+    align-items: flex-start;
+  }
+
+  .site-footer {
+    padding-bottom: 104px;
+  }
+
+  .mobile-pay-dock {
+    position: fixed;
+    inset-inline: 12px;
+    bottom: 12px;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(0, 7, 45, 0.94);
+    border: 1px solid rgba(111, 200, 255, 0.34);
+    backdrop-filter: blur(12px);
+  }
+
+  .mobile-pay-dock .btn {
+    min-height: 46px;
+    padding-inline: 10px;
+    font-size: 0.85rem;
+    border-radius: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .btn,
+  .word-rotator > span,
+  .faq-chevron {
+    transition: none;
+  }
+}
