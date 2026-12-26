@@ -78,7 +78,6 @@ export const AdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('new');
   const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
   const [buyers, setBuyers] = useState<BuyerItem[]>([]);
-  const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [buyerQuery, setBuyerQuery] = useState('');
 
@@ -108,7 +107,6 @@ export const AdminPage: React.FC = () => {
 
   const loadData = useCallback(
     async (activeToken: string) => {
-      setLoadingData(true);
       setDataError(null);
       try {
         const res = await fetch('/api/admin-actions', {
@@ -138,8 +136,6 @@ export const AdminPage: React.FC = () => {
         setBuyers(data.buyers ?? []);
       } catch {
         setDataError('مفيش اتصال بالسيرفر حالياً.');
-      } finally {
-        setLoadingData(false);
       }
     },
     [handleLogout]
@@ -149,7 +145,7 @@ export const AdminPage: React.FC = () => {
     if (token) {
       void loadData(token);
     }
-  }, [token, loadData]);
+  }, [token, activeTab, loadData]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -427,14 +423,6 @@ export const AdminPage: React.FC = () => {
           </div>
 
           <div className="admin-header-actions">
-            <button
-              type="button"
-              onClick={() => void loadData(token)}
-              disabled={loadingData}
-              className="btn-secondary btn-sm"
-            >
-              {loadingData ? 'جاري التحديث...' : 'تحديث'}
-            </button>
             <button type="button" onClick={handleLogout} className="btn-secondary btn-sm">
               خروج
             </button>

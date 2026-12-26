@@ -101,6 +101,9 @@ async function upsertActiveBuyer(
       },
     }
   );
+  if (!existingRes.ok) {
+    throw new Error(`Supabase buyers query failed (${existingRes.status})`);
+  }
   const existingRows = (await existingRes.json()) as BuyerRow[];
   if (existingRows[0]) {
     return { buyer: existingRows[0], alreadyExisted: true };
@@ -123,7 +126,7 @@ async function upsertActiveBuyer(
   });
 
   if (!createRes.ok) {
-    throw new Error('Failed to create buyer');
+    throw new Error(`Supabase buyer insert failed (${createRes.status})`);
   }
 
   const created = (await createRes.json()) as BuyerRow[];

@@ -242,3 +242,15 @@ values
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit;
+
+-- 9) Explicit Privileges for Supabase API roles
+grant usage on schema public to anon, authenticated, service_role;
+grant all on table public.buyers to service_role;
+grant all on table public.payment_requests to service_role;
+grant all on table public.skills to service_role;
+grant all on table public.download_logs to service_role;
+grant select on table public.skills to anon, authenticated;
+grant execute on function public.normalize_egypt_phone(text) to service_role;
+grant execute on function public.generate_khatwa_code() to service_role;
+grant execute on function public.approve_buyer(text, text, text, integer, text) to service_role;
+
