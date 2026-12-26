@@ -25,3 +25,7 @@ Thumbs.db
 npm-debug.log*
 
 .vercel
+supabase/.temp/
+.env
+.env.*
+

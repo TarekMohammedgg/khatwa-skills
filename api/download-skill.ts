@@ -133,6 +133,21 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     const separator = fullUrl.includes('?') ? '&' : '?';
     const downloadUrl = `${fullUrl}${separator}download=${encodeURIComponent(fileName)}`;
 
+    // Best-effort download audit log
+    fetch(`${supabaseUrl}/rest/v1/download_logs`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        buyer_id: payload.buyerId,
+        file_name: fileName,
+      }),
+    }).catch(() => undefined);
+
     return res.status(200).json({ ok: true, downloadUrl });
   } catch {
     return res.status(500).json({
