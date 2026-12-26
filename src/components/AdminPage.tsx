@@ -93,6 +93,7 @@ export const AdminPage: React.FC = () => {
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [lastGenerated, setLastGenerated] = useState<GeneratedResult | null>(null);
+  const [showCodeModal, setShowCodeModal] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -103,6 +104,7 @@ export const AdminPage: React.FC = () => {
     setRequests([]);
     setBuyers([]);
     setLastGenerated(null);
+    setShowCodeModal(false);
   }, []);
 
   const loadData = useCallback(
@@ -239,6 +241,7 @@ export const AdminPage: React.FC = () => {
         accessCode: data.buyer.access_code,
         alreadyExisted: Boolean(data.alreadyExisted),
       });
+      setShowCodeModal(true);
       setFullName('');
       setPhone('');
       setTransferRef('');
@@ -277,6 +280,7 @@ export const AdminPage: React.FC = () => {
           accessCode: data.buyer.access_code,
           alreadyExisted: Boolean(data.alreadyExisted),
         });
+        setShowCodeModal(true);
         void loadData(token);
       }
     } finally {
@@ -325,14 +329,33 @@ export const AdminPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!showCodeModal && !lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCodeModal(false);
+        setLightboxUrl(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCodeModal, lightboxUrl]);
+
   const copyText = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
     } catch {
-      // Ignore
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
     }
     setCopiedCode(code);
-    window.setTimeout(() => setCopiedCode(null), 1800);
+    window.setTimeout(() => setCopiedCode(null), 2000);
   };
 
   const pendingRequests = useMemo(
@@ -837,6 +860,96 @@ export const AdminPage: React.FC = () => {
           </section>
         )}
       </main>
+
+      {/* Generated Activation Code Confirmation Modal */}
+      {showCodeModal && lastGenerated && (
+        <div
+          className="notion-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCodeModal(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="generated-code-modal-title"
+            className="admin-code-modal"
+          >
+            <div className="admin-code-modal-top">
+              <span className="admin-code-modal-badge" aria-hidden="true">
+                <CheckIcon size={20} />
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCodeModal(false)}
+                className="notion-close-btn"
+                aria-label="إغلاق"
+              >
+                <CloseIcon size={18} />
+              </button>
+            </div>
+
+            <div className="admin-code-modal-copy">
+              <h2 id="generated-code-modal-title">
+                {lastGenerated.alreadyExisted
+                  ? 'العميل مفعّل بالفعل — ده كوده الحالي'
+                  : 'تم توليد الكود بنجاح'}
+              </h2>
+              <p>
+                {lastGenerated.fullName ? `${lastGenerated.fullName} · ` : ''}
+                <span dir="ltr">{lastGenerated.phone}</span>
+              </p>
+            </div>
+
+            <div className="admin-code-modal-box">
+              <span className="admin-code-modal-label">كود التفعيل الخاص بالعميل</span>
+              <code className="admin-code-modal-value" dir="ltr">
+                {lastGenerated.accessCode}
+              </code>
+            </div>
+
+            <div className="admin-code-modal-actions">
+              <button
+                type="button"
+                onClick={() => void copyText(lastGenerated.accessCode)}
+                className="btn-primary"
+              >
+                {copiedCode === lastGenerated.accessCode ? (
+                  <CheckIcon size={17} />
+                ) : (
+                  <CopyIcon size={17} />
+                )}
+                <span>
+                  {copiedCode === lastGenerated.accessCode ? 'تم نسخ الكود بنجاح' : 'نسخ الكود'}
+                </span>
+              </button>
+
+              <a
+                href={buildBuyerCodeWhatsappUrl(
+                  lastGenerated.phone,
+                  lastGenerated.accessCode,
+                  lastGenerated.fullName
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-whatsapp-full"
+              >
+                <WhatsAppIcon size={18} variant="white" />
+                <span>ابعت الكود للعميل على واتساب</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setShowCodeModal(false)}
+                className="btn-secondary btn-sm"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Receipt Lightbox */}
       {lightboxUrl && (
