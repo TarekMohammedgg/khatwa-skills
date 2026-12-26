@@ -490,25 +490,106 @@ ol {
   color: var(--ink-secondary);
 }
 
-.library-inventory-stat {
+.library-header-actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-secondary);
-  padding: 6px 13px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
 }
 
-.inventory-dot {
-  width: 8px;
-  height: 8px;
+.buyer-unlock-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
   border-radius: 999px;
-  background: #16a34a;
-  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+
+.buyer-unlock-trigger:hover {
+  border-color: var(--accent);
+  background: #f5f8ff;
+}
+
+.buyer-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #eaf8ef;
+  color: #116b34;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.buyer-signout-link {
+  border: 0;
+  background: transparent;
+  color: #0e5a2b;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  padding: 0 2px;
+}
+
+/* Inline Returning-Buyer Unlock Drawer */
+.toolbar-verify-strip {
+  overflow: hidden;
+}
+
+.toolbar-verify-inner {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toolbar-verify-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.toolbar-verify-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.verify-input {
+  flex: 1 1 180px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  color: var(--ink);
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+
+.verify-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.verify-error-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
 }
 
 .library-toolbar {
@@ -583,27 +664,32 @@ ol {
   color: #ffffff;
 }
 
-/* Search Box for Growing Catalogs */
+.library-toolbar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .library-search-box {
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-width: min(100%, 280px);
-  flex: 0 1 300px;
+  min-width: min(100%, 240px);
 }
 
 .library-search-icon {
   position: absolute;
-  inset-inline-start: 14px;
+  inset-inline-start: 13px;
   color: var(--ink-muted);
   pointer-events: none;
 }
 
 .library-search-input {
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 14px;
-  padding-inline-start: 40px;
+  padding-inline-start: 38px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -622,283 +708,238 @@ ol {
   border-color: var(--accent);
 }
 
-/* Split Workbench Grid — stretch guarantees full-height track for sticky preview */
-.library-workbench {
-  display: grid;
-  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
-  gap: 20px;
-  align-items: stretch;
+.library-count-caption {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Right Column (RTL start): Calm Hairline-Divided Skills Directory */
-.library-directory {
-  min-width: 0;
+/* Minimal 3-Column Premium Grid View */
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.skill-grid-card {
+  width: 100%;
+  text-align: start;
+  padding: 0;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--line);
   overflow: hidden;
-  align-self: start;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 
-.directory-guide-bar {
+.skill-grid-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--line-strong);
+}
+
+.skill-grid-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skill-card-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--navy);
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+
+.skill-card-play-cue {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(0, 7, 45, 0.72);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.86;
+  transition: transform 0.2s var(--ease), background-color 0.2s var(--ease), opacity 0.2s var(--ease);
+}
+
+.skill-grid-card:hover .skill-card-play-cue {
+  transform: scale(1.08);
+  background: var(--accent);
+  opacity: 1;
+}
+
+.skill-card-body {
+  padding: 16px 18px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+.skill-card-meta-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 18px;
-  background: var(--surface-soft);
-  border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  gap: 8px;
+}
+
+.skill-card-cat {
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-muted);
 }
 
-.directory-count {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-secondary);
+.skill-card-title {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
 }
 
-.directory-empty {
-  padding: 36px 20px;
+.skill-card-desc {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  margin-bottom: 6px;
+}
+
+.skill-card-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.skill-card-foot code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.skill-card-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  transition: color 0.16s var(--ease), transform 0.16s var(--ease);
+}
+
+.skill-grid-card:hover .skill-card-open {
+  color: var(--accent);
+}
+
+.grid-empty-state {
+  padding: 48px 20px;
   text-align: center;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
   color: var(--ink-secondary);
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
-.directory-rows {
+/* ==========================================================================
+   NOTION-STYLE CENTER PEEK MODAL
+   ========================================================================== */
+
+.notion-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 7, 45, 0.44);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(14px, 3vw, 28px);
+}
+
+.notion-modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: min(90vh, 920px);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 28px 80px rgba(0, 7, 45, 0.24);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
-.directory-item {
-  border-top: 1px solid var(--line);
+.notion-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
 }
 
-.directory-item:first-child {
-  border-top: 0;
+.notion-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  min-width: 0;
 }
 
-.directory-row {
-  width: 100%;
+.notion-breadcrumb strong {
+  color: var(--ink);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notion-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   border: 0;
   background: transparent;
-  text-align: start;
-  padding: 16px 18px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  transition: background-color 0.15s var(--ease);
-}
-
-.directory-row:hover {
-  background: #f6f9ff;
-}
-
-.directory-row.is-selected {
-  background: #eef3ff;
-}
-
-.directory-row-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: var(--surface-tint);
-  color: var(--accent);
+  color: var(--ink-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
-}
-
-.directory-row.is-selected .directory-row-icon {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.directory-row-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.directory-row-title-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-.directory-row-num {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.directory-row.is-selected .directory-row-num {
-  color: var(--accent-ink);
-}
-
-.directory-row-title-line h3 {
-  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.directory-row-desc {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--ink-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.directory-row-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  margin-top: 2px;
-}
-
-.directory-row-meta code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  color: var(--ink-secondary);
-}
-
-.directory-row.is-selected .directory-row-meta code {
-  color: var(--accent-ink);
-}
-
-.directory-row-end {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.directory-row-arrow {
-  color: var(--ink-muted);
-  display: inline-flex;
-  transition: transform 0.16s var(--ease), color 0.16s var(--ease);
-}
-
-.directory-row:hover .directory-row-arrow {
-  color: var(--ink);
-  transform: translateX(-2px);
-}
-
-.directory-row.is-selected .directory-row-arrow {
-  color: var(--accent);
-  transform: translateX(-3px);
-}
-
-/* Left Column (RTL end): Full-Height Track + True Sticky Preview Panel */
-.library-preview-col {
-  min-width: 0;
-  position: relative;
-}
-
-.library-inspector {
-  position: sticky;
-  top: 82px;
-  min-width: 0;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  overflow: hidden;
-}
-
-.inspector-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 15px;
-  background: var(--navy);
-  color: #e6eeff;
-  border-bottom: 1px solid var(--line-on-dark);
-}
-
-.inspector-file-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #9edbff;
-  min-width: 0;
-}
-
-.studio-filename {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  color: #f6f8ff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.inspector-version {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #dbeafe;
-  flex-shrink: 0;
-}
-
-.inspector-mode-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
-}
-
-.inspector-mode-btn {
-  min-height: 28px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #c7d9ff;
-  font-size: 12px;
-  font-weight: 700;
   transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
-.inspector-mode-btn:hover {
-  color: #ffffff;
+.notion-close-btn:hover {
+  background: var(--surface-tint);
+  color: var(--ink);
 }
 
-.inspector-mode-btn.is-active {
-  background: #ffffff;
-  color: var(--navy);
+.notion-scroll-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
 }
 
-.inspector-stage-wrap {
+.notion-video-frame {
   position: relative;
   background: var(--navy);
 }
@@ -912,14 +953,14 @@ ol {
 
 .inspector-play-float {
   position: absolute;
-  bottom: 10px;
-  inset-inline-start: 10px;
+  bottom: 12px;
+  inset-inline-start: 12px;
   z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 30px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   background: rgba(0, 7, 45, 0.8);
@@ -930,153 +971,324 @@ ol {
 }
 
 .inspector-play-float:hover {
-  background: rgba(0, 7, 45, 0.95);
+  background: rgba(0, 7, 45, 0.96);
 }
 
-/* SKILL.md Source Inspector View */
-.inspector-source-stage {
-  aspect-ratio: 16 / 9;
-  overflow-y: auto;
-  background: #060e35;
-  color: #e6eeff;
-  padding: 16px 18px;
+.notion-page-content {
+  padding: clamp(22px, 3.6vw, 36px) clamp(20px, 4vw, 44px) clamp(28px, 4vw, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.notion-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notion-page-title {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: clamp(22px, 2.5vw, 29px);
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.notion-page-summary {
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+}
+
+/* Minimal Notion Properties Table (hairlines, zero boxes) */
+.notion-props {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.notion-prop-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.notion-prop-row:first-child {
+  border-top: 0;
+}
+
+.notion-prop-row dt {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.notion-prop-row dd {
+  color: var(--ink);
+  font-weight: 600;
+  margin: 0;
+  min-width: 0;
+}
+
+.notion-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--accent-ink);
+}
+
+.notion-section {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.source-pane-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.source-pane-divider {
-  padding-top: 12px;
-  border-top: 1px solid var(--line-on-dark);
-}
-
-.source-pane-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #9edbff;
-}
-
-.source-tree-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.source-tree-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #dbeafe;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-}
-
-.source-code-block {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: rgba(0, 4, 24, 0.74);
-  color: #eef4ff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-x: auto;
-}
-
-/* Compact Inspector Details (fits cleanly in viewport while sticky-scrolling) */
-.inspector-details {
-  padding: 16px 18px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.inspector-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.inspector-skill-title {
+.notion-section-title {
   font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
-  font-size: clamp(17px, 1.6vw, 20px);
+  font-size: 18px;
   font-weight: 700;
   color: var(--ink);
-  line-height: 1.3;
 }
 
-.inspector-prompt-strip {
-  padding: 9px 12px;
-  border-radius: 10px;
+.notion-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notion-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.notion-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface-tint);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.notion-steps strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.notion-steps p {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+/* Notion Flat Callout (no outer border — avoids nested card feel) */
+.notion-callout {
+  padding: 14px 16px;
+  border-radius: 12px;
   background: var(--surface-soft);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
-.prompt-strip-label {
-  font-size: 11px;
+.notion-callout-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-muted);
 }
 
-.prompt-strip-text {
-  font-size: 13px;
+.notion-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s var(--ease);
+}
+
+.notion-copy-btn:hover {
+  background: var(--surface-tint);
+}
+
+.notion-callout-text {
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink);
-  line-height: 1.5;
+  line-height: 1.65;
 }
 
-.inspector-highlights {
+.notion-highlights {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
 }
 
-.inspector-highlights li {
+.notion-highlights li {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink-secondary);
-  line-height: 1.45;
+  line-height: 1.55;
 }
 
 .tick-icon {
   color: var(--accent);
   flex-shrink: 0;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
-.inspector-cta-group {
-  padding-top: 6px;
+.notion-files-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.notion-file-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--ink-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.notion-code-preview {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--navy);
+  color: #eaf0ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+/* Bottom Skill Download Link / Pay-to-Unlock Gate */
+.notion-gate {
+  padding-top: 22px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.notion-gate-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notion-gate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notion-gate-copy {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.notion-gate-copy strong {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.notion-gate-copy p {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.notion-locked-tag,
+.notion-unlocked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.notion-locked-tag {
+  color: var(--ink-muted);
+}
+
+.notion-unlocked-tag {
+  color: #116b34;
+}
+
+.notion-gate-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.inspector-cta-group .btn-primary {
-  flex: 1.4 1 auto;
+.modal-verify-form {
+  overflow: hidden;
 }
 
-.inspector-cta-group .btn-secondary {
-  flex: 1 1 auto;
+.modal-verify-fields {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notion-gate-foot {
+  padding-top: 4px;
+}
+
+.notion-wa-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  transition: color 0.15s var(--ease);
+}
+
+.notion-wa-inline:hover {
+  color: var(--ink);
 }
 
 /* ==========================================================================
@@ -1891,12 +2103,9 @@ ol {
    ========================================================================== */
 
 @media (max-width: 960px) {
-  .library-workbench {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .library-inspector {
-    position: static;
+  .skills-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
 
   .bento-wide,
@@ -1992,36 +2201,54 @@ ol {
     font-size: 12px;
   }
 
+  .library-toolbar-end {
+    width: 100%;
+  }
+
   .library-search-box {
     width: 100%;
     flex: 1 1 100%;
   }
 
-  .directory-row {
-    padding: 13px 14px;
-    gap: 11px;
+  .skills-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
 
-  .directory-row-title-line h3,
-  .directory-row-desc {
-    white-space: normal;
+  .skill-card-body {
+    padding: 15px 16px 14px;
   }
 
-  .inspector-bar {
+  .notion-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .notion-modal {
+    max-height: 92vh;
+    border-radius: 18px;
+  }
+
+  .notion-topbar {
     padding: 10px 14px;
   }
 
-  .inspector-source-stage {
-    aspect-ratio: auto;
-    min-height: 240px;
+  .notion-prop-row {
+    grid-template-columns: 108px minmax(0, 1fr);
+    font-size: 13px;
   }
 
-  .inspector-details {
-    padding: 15px;
+  .notion-gate-actions {
+    width: 100%;
   }
 
-  .inspector-cta-group .btn-primary,
-  .inspector-cta-group .btn-secondary {
+  .notion-gate-actions .btn-primary,
+  .notion-gate-actions .btn-secondary {
+    width: 100%;
+  }
+
+  .toolbar-verify-fields .btn-primary,
+  .modal-verify-fields .btn-primary {
     width: 100%;
   }
 

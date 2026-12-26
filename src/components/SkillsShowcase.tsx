@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Player, type PlayerRef } from '@remotion/player';
+import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
 import {
   SKILL_CATEGORIES,
   SKILLS_CATALOG,
@@ -11,16 +11,23 @@ import { COPY } from '../config/copy';
 import { SITE_CONFIG } from '../config/site';
 import { SkillReelComposition } from '../remotion/SkillReelComposition';
 import {
+  clearAccess,
+  getSavedAccess,
+  requestSkillDownload,
+  verifyBuyerAccess,
+  type BuyerAccessSession,
+} from '../lib/access';
+import {
   ArrowIcon,
   CheckIcon,
+  CloseIcon,
+  CopyIcon,
   DownloadFileIcon,
+  LockIcon,
   PauseIcon,
   PlayIcon,
   SearchIcon,
-  SkillBrandIcon,
-  SkillLayoutIcon,
-  SkillMotionIcon,
-  SkillScriptIcon,
+  UnlockIcon,
   WhatsAppIcon,
 } from './Icons';
 
@@ -28,29 +35,32 @@ interface SkillsShowcaseProps {
   onSelectOffer: () => void;
 }
 
-type InspectorTab = 'live' | 'source';
-
-const renderSkillIcon = (variant: SkillItem['demoVariant'], size = 18) => {
-  switch (variant) {
-    case 'motion-reel':
-      return <SkillMotionIcon size={size} />;
-    case 'landing-craft':
-      return <SkillLayoutIcon size={size} />;
-    case 'brand-system':
-      return <SkillBrandIcon size={size} />;
-    case 'ad-storyboard':
-      return <SkillScriptIcon size={size} />;
-  }
+const THUMBNAIL_FRAME_BY_VARIANT: Record<SkillItem['demoVariant'], number> = {
+  'motion-reel': 62,
+  'landing-craft': 68,
+  'brand-system': 64,
+  'ad-storyboard': 58,
 };
 
 export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer }) => {
   const [activeCategory, setActiveCategory] = useState<'all' | SkillCategory>('all');
   const [query, setQuery] = useState<string>('');
-  const [selectedId, setSelectedId] = useState<string>(SKILLS_CATALOG[0].id);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('live');
+  const [openSkillId, setOpenSkillId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
+
+  // Returning buyer verification state (backed by Supabase via /api/verify-access)
+  const [buyerSession, setBuyerSession] = useState<BuyerAccessSession | null>(() => getSavedAccess());
+  const [showToolbarVerify, setShowToolbarVerify] = useState<boolean>(false);
+  const [showModalVerify, setShowModalVerify] = useState<boolean>(false);
+  const [phoneInput, setPhoneInput] = useState<string>('');
+  const [codeInput, setCodeInput] = useState<string>('');
+  const [verifyBusy, setVerifyBusy] = useState<boolean>(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [downloadBusy, setDownloadBusy] = useState<boolean>(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
   const playerRef = useRef<PlayerRef>(null);
-  const inspectorRef = useRef<HTMLDivElement>(null);
 
   const filteredSkills = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,34 +77,42 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
     });
   }, [activeCategory, query]);
 
-  const activeSkill = useMemo(() => {
-    const inFiltered = filteredSkills.find((s) => s.id === selectedId);
-    return inFiltered ?? filteredSkills[0] ?? SKILLS_CATALOG[0];
-  }, [filteredSkills, selectedId]);
-
-  const readyCount = useMemo(
-    () => SKILLS_CATALOG.filter((s) => s.status === 'available').length,
-    []
+  const activeSkill = useMemo(
+    () => SKILLS_CATALOG.find((s) => s.id === openSkillId) ?? null,
+    [openSkillId]
   );
-  const soonCount = SKILLS_CATALOG.length - readyCount;
 
-  const handleCategoryChange = (cat: 'all' | SkillCategory) => {
-    setActiveCategory(cat);
-    const nextList = SKILLS_CATALOG.filter((s) => cat === 'all' || s.category === cat);
-    if (nextList.length > 0 && !nextList.some((s) => s.id === selectedId)) {
-      setSelectedId(nextList[0].id);
-      setIsPlaying(true);
-    }
+  // Lock body scroll & support Escape key when Notion peek modal is open
+  useEffect(() => {
+    if (!activeSkill) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenSkillId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [activeSkill]);
+
+  const handleOpenSkill = (skill: SkillItem) => {
+    setOpenSkillId(skill.id);
+    setIsPlaying(true);
+    setCopiedPrompt(false);
+    setShowModalVerify(false);
+    setVerifyError(null);
+    setDownloadError(null);
   };
 
-  const handleSelectSkill = (id: string) => {
-    setSelectedId(id);
-    setIsPlaying(true);
-    if (typeof window !== 'undefined' && window.innerWidth <= 960) {
-      window.setTimeout(() => {
-        inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
-    }
+  const handleCloseModal = () => {
+    setOpenSkillId(null);
+    setVerifyError(null);
+    setDownloadError(null);
   };
 
   const togglePlayback = () => {
@@ -109,28 +127,159 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
     }
   };
 
+  const handleCopyPrompt = async (promptText: string) => {
+    try {
+      await navigator.clipboard.writeText(promptText);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
+    setCopiedPrompt(true);
+    window.setTimeout(() => setCopiedPrompt(false), 2000);
+  };
+
+  const handleVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVerifyError(null);
+    setVerifyBusy(true);
+    const result = await verifyBuyerAccess(phoneInput, codeInput);
+    setVerifyBusy(false);
+
+    if (!result.ok) {
+      setVerifyError(result.error);
+      return;
+    }
+
+    setBuyerSession(result.session);
+    setShowModalVerify(false);
+    setShowToolbarVerify(false);
+    setCodeInput('');
+  };
+
+  const handleDownloadSkill = async (skill: SkillItem) => {
+    if (!buyerSession) {
+      setShowModalVerify(true);
+      return;
+    }
+
+    setDownloadError(null);
+    setDownloadBusy(true);
+    const result = await requestSkillDownload(buyerSession.token, skill.fileName);
+    setDownloadBusy(false);
+
+    if (!result.ok) {
+      if (result.expired) {
+        setBuyerSession(null);
+        setShowModalVerify(true);
+      }
+      setDownloadError(result.error);
+      return;
+    }
+
+    window.location.assign(result.downloadUrl);
+  };
+
+  const handlePayFromModal = () => {
+    handleCloseModal();
+    window.setTimeout(() => {
+      onSelectOffer();
+    }, 120);
+  };
+
+  const handleSignOutBuyer = () => {
+    clearAccess();
+    setBuyerSession(null);
+  };
+
   return (
     <section id="skills" className="library-section">
       <div className="container">
-        {/* Clean Header + Scalable Filter & Search Toolbar */}
+        {/* Minimal Section Header */}
         <div className="library-header">
           <div className="library-header-top">
             <div className="library-header-copy">
               <h2>مكتبة مهارات خطوة</h2>
               <p>
-                دوس على أي مهارة من القائمة وشوف معاينتها الحية ثابتة جنبك على طول — وجواها ملف الـ{' '}
-                <code className="inline-code">SKILL.md</code> الجاهز للتحميل.
+                اختار أي مهارة واضغط عليها تفتحلك صفحتها كاملة بالفيديو وطريقة الاستخدام وملف الـ{' '}
+                <code className="inline-code">SKILL.md</code>.
               </p>
             </div>
 
-            <div className="library-inventory-stat" aria-label="حالة الباقة">
-              <span className="inventory-dot" aria-hidden="true" />
-              <span>
-                {readyCount} جاهزة الآن · {soonCount} قريب ببلاش
-              </span>
+            <div className="library-header-actions">
+              {buyerSession ? (
+                <div className="buyer-verified-pill">
+                  <UnlockIcon size={14} />
+                  <span>حسابك مفعّل · {buyerSession.phone}</span>
+                  <button
+                    type="button"
+                    onClick={handleSignOutBuyer}
+                    className="buyer-signout-link"
+                  >
+                    تغيير
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowToolbarVerify((prev) => !prev);
+                    setVerifyError(null);
+                  }}
+                  className="buyer-unlock-trigger"
+                >
+                  <UnlockIcon size={14} />
+                  <span>دفعت قبل كده؟ فعّل بالكود</span>
+                </button>
+              )}
             </div>
           </div>
 
+          {/* Optional Inline Returning-Buyer Unlock Drawer */}
+          <AnimatePresence initial={false}>
+            {showToolbarVerify && !buyerSession && (
+              <motion.form
+                onSubmit={handleVerifySubmit}
+                className="toolbar-verify-strip"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="toolbar-verify-inner">
+                  <span className="toolbar-verify-label">
+                    ادخل رقم الموبايل وكود التفعيل اللي استلمته على واتساب عشان تفتح تحميل كل المهارات فوراً:
+                  </span>
+                  <div className="toolbar-verify-fields">
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      required
+                      value={phoneInput}
+                      onChange={(e) => setPhoneInput(e.target.value)}
+                      placeholder="010XXXXXXXX"
+                      aria-label="رقم الموبايل"
+                      className="verify-input"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      required
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(e.target.value)}
+                      placeholder="KHATWA-XXXX"
+                      aria-label="كود التفعيل"
+                      className="verify-input"
+                    />
+                    <button type="submit" disabled={verifyBusy} className="btn-primary btn-sm">
+                      {verifyBusy ? 'جاري التحقق...' : 'فعّل التحميل'}
+                    </button>
+                  </div>
+                  {verifyError && <p className="verify-error-text">{verifyError}</p>}
+                </div>
+              </motion.form>
+            )}
+          </AnimatePresence>
+
+          {/* Calm Category Pills + Compact Search */}
           <div className="library-toolbar">
             <div className="library-filter-bar" role="tablist" aria-label="تصفية المكتبة حسب التخصص">
               {SKILL_CATEGORIES.map((cat) => {
@@ -146,7 +295,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                     type="button"
                     role="tab"
                     aria-selected={isCurrent}
-                    onClick={() => handleCategoryChange(cat.id)}
+                    onClick={() => setActiveCategory(cat.id)}
                     className={`library-filter-pill ${isCurrent ? 'is-active' : ''}`}
                   >
                     {isCurrent && (
@@ -165,14 +314,13 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
               })}
             </div>
 
-            {/* Scalable Quick Search for Growing Catalogs */}
             <label className="library-search-box">
-              <SearchIcon size={16} className="library-search-icon" />
+              <SearchIcon size={15} className="library-search-icon" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="ابحث عن مهارة (موشن، إعلان، هوية...)"
+                placeholder="ابحث عن مهارة..."
                 aria-label="ابحث في مكتبة المهارات"
                 className="library-search-input"
               />
@@ -180,123 +328,130 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
           </div>
         </div>
 
-        {/* Split Library Workbench: Calm Directory (Right) + True Sticky Live Preview (Left) */}
-        <div className="library-workbench">
-          {/* Right Column (RTL start): Calm, High-Readability Hairline Directory */}
-          <div className="library-directory">
-            <div className="directory-guide-bar">
-              <span>اختار مهارة للمعاينة</span>
-              <span className="directory-count" aria-live="polite">
-                {filteredSkills.length} من {SKILLS_CATALOG.length}
-              </span>
-            </div>
-
-            {filteredSkills.length === 0 ? (
-              <div className="directory-empty">
-                <p>مفيش مهارة مطابقة للبحث «{query}».</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setActiveCategory('all');
-                  }}
-                  className="btn-secondary btn-sm"
-                >
-                  اعرض كل المهارات
-                </button>
-              </div>
-            ) : (
-              <ul className="directory-rows" aria-label="قائمة المهارات">
-                {filteredSkills.map((skill, idx) => {
-                  const isSelected = skill.id === activeSkill.id;
-                  const numLabel = String(idx + 1).padStart(2, '0');
-                  return (
-                    <li key={skill.id} className="directory-item">
-                      <button
-                        type="button"
-                        onClick={() => handleSelectSkill(skill.id)}
-                        aria-pressed={isSelected}
-                        className={`directory-row ${isSelected ? 'is-selected' : ''}`}
-                      >
-                        <span className="directory-row-icon" aria-hidden="true">
-                          {renderSkillIcon(skill.demoVariant, 17)}
-                        </span>
-
-                        <div className="directory-row-main">
-                          <div className="directory-row-title-line">
-                            <span className="directory-row-num" aria-hidden="true">
-                              {numLabel}
-                            </span>
-                            <h3>{skill.title}</h3>
-                          </div>
-                          <p className="directory-row-desc">{skill.oneLiner}</p>
-                          <div className="directory-row-meta">
-                            <span>{skill.categoryLabel}</span>
-                            <span aria-hidden="true">·</span>
-                            <code dir="ltr">{skill.command}</code>
-                          </div>
-                        </div>
-
-                        <div className="directory-row-end">
-                          <span
-                            className={`manifest-pill ${
-                              skill.status === 'available' ? 'is-ready' : 'is-soon'
-                            }`}
-                          >
-                            {skill.status === 'available' ? 'جاهزة' : 'قريب'}
-                          </span>
-                          <span className="directory-row-arrow" aria-hidden="true">
-                            <ArrowIcon size={15} />
-                          </span>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+        {/* Minimal, Premium 3-Column Grid View */}
+        {filteredSkills.length === 0 ? (
+          <div className="grid-empty-state">
+            <p>مفيش مهارة مطابقة للبحث «{query}».</p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setActiveCategory('all');
+              }}
+              className="btn-secondary btn-sm"
+            >
+              اعرض كل المهارات
+            </button>
           </div>
+        ) : (
+          <div className="skills-grid" role="list" aria-label="شبكة مهارات خطوة">
+            {filteredSkills.map((skill) => (
+              <button
+                key={skill.id}
+                type="button"
+                role="listitem"
+                onClick={() => handleOpenSkill(skill)}
+                className="skill-grid-card"
+              >
+                {/* Clean Frozen Animation Frame Thumbnail */}
+                <div className="skill-card-thumb" dir="ltr">
+                  <Thumbnail
+                    component={SkillReelComposition}
+                    inputProps={{
+                      variant: skill.demoVariant,
+                      title: skill.title,
+                      tagline: skill.demoTagline,
+                      fileName: skill.fileName,
+                      steps: skill.demoSteps,
+                    }}
+                    compositionWidth={1280}
+                    compositionHeight={720}
+                    frameToDisplay={THUMBNAIL_FRAME_BY_VARIANT[skill.demoVariant]}
+                    durationInFrames={180}
+                    fps={30}
+                    style={{ width: '100%', height: '100%', display: 'block' }}
+                  />
 
-          {/* Left Column (RTL end): Full-height column housing the True Sticky Preview */}
-          <div className="library-preview-col">
-            <div ref={inspectorRef} className="library-inspector">
-              {/* Top Studio Chrome */}
-              <div className="inspector-bar">
-                <div className="inspector-file-meta">
-                  <DownloadFileIcon size={15} />
-                  <code className="studio-filename" dir="ltr">
-                    {activeSkill.fileName}
-                  </code>
-                  <span className="inspector-version" dir="ltr">
-                    {activeSkill.version}
+                  <span className="skill-card-play-cue" aria-hidden="true">
+                    <PlayIcon size={15} />
                   </span>
                 </div>
 
-                <div className="inspector-mode-group" role="tablist" aria-label="وضع المعاينة">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={inspectorTab === 'live'}
-                    onClick={() => setInspectorTab('live')}
-                    className={`inspector-mode-btn ${inspectorTab === 'live' ? 'is-active' : ''}`}
-                  >
-                    معاينة لايف
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={inspectorTab === 'source'}
-                    onClick={() => setInspectorTab('source')}
-                    className={`inspector-mode-btn ${inspectorTab === 'source' ? 'is-active' : ''}`}
-                  >
-                    جوا الملف
-                  </button>
+                {/* Minimal Uncluttered Card Body */}
+                <div className="skill-card-body">
+                  <div className="skill-card-meta-row">
+                    <span className="skill-card-cat">{skill.categoryLabel}</span>
+                    <span
+                      className={`manifest-pill ${
+                        skill.status === 'available' ? 'is-ready' : 'is-soon'
+                      }`}
+                    >
+                      {skill.status === 'available' ? 'جاهزة' : 'قريب'}
+                    </span>
+                  </div>
+                  <h3 className="skill-card-title">{skill.title}</h3>
+                  <p className="skill-card-desc">{skill.oneLiner}</p>
+
+                  <div className="skill-card-foot">
+                    <code dir="ltr">{skill.command}</code>
+                    <span className="skill-card-open">
+                      <span>افتح التفاصيل</span>
+                      <ArrowIcon size={14} />
+                    </span>
+                  </div>
                 </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Notion-Style Center Peek Pop-Up Page */}
+      <AnimatePresence>
+        {activeSkill && (
+          <motion.div
+            className="notion-backdrop"
+            role="presentation"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) handleCloseModal();
+            }}
+          >
+            <motion.article
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notion-skill-title"
+              className="notion-modal"
+              initial={{ opacity: 0, y: 18, scale: 0.975 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {/* Notion Minimal Top Utility Bar */}
+              <div className="notion-topbar">
+                <div className="notion-breadcrumb">
+                  <span>مكتبة خطوة</span>
+                  <span aria-hidden="true">/</span>
+                  <strong>{activeSkill.shortTitle}</strong>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="notion-close-btn"
+                  aria-label="إغلاق الصفحة"
+                >
+                  <CloseIcon size={17} />
+                </button>
               </div>
 
-              {/* Stage: Live Remotion Motion OR SKILL.md Source Inspector */}
-              {inspectorTab === 'live' ? (
-                <div className="inspector-stage-wrap">
+              {/* Scrollable Notion Document Body */}
+              <div className="notion-scroll-body">
+                {/* 1. Live Motion Video Preview */}
+                <div className="notion-video-frame">
                   <div className="studio-player-stage" dir="ltr">
                     <Player
                       key={activeSkill.id}
@@ -331,87 +486,263 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                     <span>{isPlaying ? COPY.showcase.pauseLabel : COPY.showcase.playLabel}</span>
                   </button>
                 </div>
-              ) : (
-                <div className="inspector-source-stage">
-                  <div className="source-pane-block">
-                    <span className="source-pane-label">محتويات حزمة {activeSkill.fileName}</span>
-                    <ul className="source-tree-list" dir="ltr">
-                      {activeSkill.packageFiles.map((filePath) => (
-                        <li key={filePath}>
-                          <DownloadFileIcon size={14} />
-                          <code>{filePath}</code>
+
+                {/* 2. Notion Page Header */}
+                <div className="notion-page-content">
+                  <div className="notion-page-header">
+                    <h3 id="notion-skill-title" className="notion-page-title">
+                      {activeSkill.title}
+                    </h3>
+                    <p className="notion-page-summary">{activeSkill.summary}</p>
+                  </div>
+
+                  {/* Minimal Notion Properties Table */}
+                  <dl className="notion-props">
+                    <div className="notion-prop-row">
+                      <dt>التصنيف</dt>
+                      <dd>{activeSkill.categoryLabel}</dd>
+                    </div>
+                    <div className="notion-prop-row">
+                      <dt>ملف المهارة</dt>
+                      <dd>
+                        <code className="notion-mono" dir="ltr">
+                          {activeSkill.fileName}
+                        </code>
+                      </dd>
+                    </div>
+                    <div className="notion-prop-row">
+                      <dt>الأدوات المدعومة</dt>
+                      <dd dir="ltr">Claude · Cursor · Codex · Antigravity</dd>
+                    </div>
+                    <div className="notion-prop-row">
+                      <dt>الحالة</dt>
+                      <dd>
+                        <span
+                          className={`manifest-pill ${
+                            activeSkill.status === 'available' ? 'is-ready' : 'is-soon'
+                          }`}
+                        >
+                          {activeSkill.status === 'available'
+                            ? 'جاهزة للتحميل الفوري'
+                            : 'قريب في الباقة ببلاش'}
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {/* 3. How to Use Section */}
+                  <div className="notion-section">
+                    <h4 className="notion-section-title">إزاي تستخدم المهارة؟</h4>
+                    <ol className="notion-steps">
+                      <li>
+                        <span className="notion-step-num">1</span>
+                        <div>
+                          <strong>نزّل ملف المهارة وحطّه في أداتك</strong>
+                          <p>
+                            اسحب ملف <code className="inline-code">{activeSkill.fileName}</code> في{' '}
+                            Claude أو Cursor أو Codex أو Antigravity مرة واحدة بس.
+                          </p>
+                        </div>
+                      </li>
+                      <li>
+                        <span className="notion-step-num">2</span>
+                        <div>
+                          <strong>نادي المهارة واكتب طلبك بالعربي</strong>
+                          <p>
+                            اكتب <code className="inline-code">{activeSkill.command}</code> ومعاه فكرتك — المهارة بتشتغل بخطوات:{' '}
+                            {activeSkill.demoSteps.join(' ← ')}.
+                          </p>
+                        </div>
+                      </li>
+                      <li>
+                        <span className="notion-step-num">3</span>
+                        <div>
+                          <strong>استلم النتيجة جاهزة للتنفيذ</strong>
+                          <p>{activeSkill.deliverable}.</p>
+                        </div>
+                      </li>
+                    </ol>
+
+                    {/* Notion Callout: Real Example Prompt */}
+                    <div className="notion-callout">
+                      <div className="notion-callout-top">
+                        <span>مثال للأمر اللي بتكتبه للأداة</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPrompt(activeSkill.examplePrompt)}
+                          className="notion-copy-btn"
+                        >
+                          {copiedPrompt ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                          <span>{copiedPrompt ? 'اتنسخ' : 'نسخ المثال'}</span>
+                        </button>
+                      </div>
+                      <p className="notion-callout-text">«{activeSkill.examplePrompt}»</p>
+                    </div>
+                  </div>
+
+                  {/* 4. What's Inside SKILL.md */}
+                  <div className="notion-section">
+                    <h4 className="notion-section-title">اللي جوا ملف المهارة</h4>
+                    <ul className="notion-highlights">
+                      {activeSkill.highlights.map((item) => (
+                        <li key={item}>
+                          <CheckIcon size={15} className="tick-icon" />
+                          <span>{item}</span>
                         </li>
                       ))}
                     </ul>
-                  </div>
 
-                  <div className="source-pane-block source-pane-divider">
-                    <span className="source-pane-label">مقتطف من ملف التعليمات SKILL.md</span>
-                    <pre className="source-code-block">
+                    <div className="notion-files-strip" dir="ltr">
+                      {activeSkill.packageFiles.map((filePath) => (
+                        <span key={filePath} className="notion-file-token">
+                          <DownloadFileIcon size={13} />
+                          <code>{filePath}</code>
+                        </span>
+                      ))}
+                    </div>
+
+                    <pre className="notion-code-preview">
                       <code>{activeSkill.skillMdPreview.join('\n')}</code>
                     </pre>
                   </div>
+
+                  {/* 5. Bottom Download Link & Pay-to-Unlock Gate */}
+                  <div className="notion-gate">
+                    {activeSkill.status === 'coming-soon' ? (
+                      <div className="notion-gate-row">
+                        <div className="notion-gate-copy">
+                          <strong>المهارة دي هتتضاف لحسابك ببلاش أول ما تجهز</strong>
+                          <p>لو اشتريت باقة خطوة بـ 500 ج.م، كل المهارات الجديدة بتنزلّك بدون أي رسوم إضافية.</p>
+                        </div>
+                        <div className="notion-gate-actions">
+                          <button type="button" onClick={handlePayFromModal} className="btn-primary btn-sm">
+                            <span>احجز الباقة — 500 ج.م</span>
+                            <ArrowIcon size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ) : buyerSession ? (
+                      <div className="notion-gate-stack">
+                        <div className="notion-gate-row">
+                          <div className="notion-gate-copy">
+                            <span className="notion-unlocked-tag">
+                              <UnlockIcon size={14} />
+                              <span>اشتراكك مفعّل · {buyerSession.phone}</span>
+                            </span>
+                            <strong>ملف المهارة جاهز للتحميل المباشر</strong>
+                            <p>
+                              <code className="inline-code">{activeSkill.fileName}</code> — تحميل فوري بدون دفع مرة تانية.
+                            </p>
+                          </div>
+
+                          <div className="notion-gate-actions">
+                            <button
+                              type="button"
+                              disabled={downloadBusy}
+                              onClick={() => handleDownloadSkill(activeSkill)}
+                              className="btn-primary"
+                            >
+                              <DownloadFileIcon size={17} />
+                              <span>{downloadBusy ? 'جاري تجهيز الملف...' : 'حمّل المهارة الآن'}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {downloadError && <p className="verify-error-text">{downloadError}</p>}
+                      </div>
+                    ) : (
+                      <div className="notion-gate-stack">
+                        <div className="notion-gate-row">
+                          <div className="notion-gate-copy">
+                            <span className="notion-locked-tag">
+                              <LockIcon size={14} />
+                              <span>رابط تحميل {activeSkill.fileName}</span>
+                            </span>
+                            <strong>ادفع مرة واحدة (500 ج.م) وافتح كل مهارات خطوة</strong>
+                            <p>
+                              الدفع بفودافون كاش أو إنستا باي على {SITE_CONFIG.paymentPhoneDisplay}، وبتستلم كود تفعيل يفتحلك التحميل فوراً على أي جهاز.
+                            </p>
+                          </div>
+
+                          <div className="notion-gate-actions">
+                            <button type="button" onClick={handlePayFromModal} className="btn-primary">
+                              <span>ادفع واحصل على المهارة — 500 ج.م</span>
+                              <ArrowIcon size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowModalVerify((prev) => !prev);
+                                setVerifyError(null);
+                              }}
+                              className="btn-secondary btn-sm"
+                            >
+                              <UnlockIcon size={15} />
+                              <span>دفعت قبل كده؟ فعّل بالكود</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <AnimatePresence initial={false}>
+                          {showModalVerify && (
+                            <motion.form
+                              onSubmit={handleVerifySubmit}
+                              className="modal-verify-form"
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.18 }}
+                            >
+                              <div className="modal-verify-fields">
+                                <input
+                                  type="tel"
+                                  dir="ltr"
+                                  required
+                                  value={phoneInput}
+                                  onChange={(e) => setPhoneInput(e.target.value)}
+                                  placeholder="رقم الموبايل (010...)"
+                                  aria-label="رقم الموبايل"
+                                  className="verify-input"
+                                />
+                                <input
+                                  type="text"
+                                  dir="ltr"
+                                  required
+                                  value={codeInput}
+                                  onChange={(e) => setCodeInput(e.target.value)}
+                                  placeholder="كود التفعيل (KHATWA-XXXX)"
+                                  aria-label="كود التفعيل"
+                                  className="verify-input"
+                                />
+                                <button type="submit" disabled={verifyBusy} className="btn-primary btn-sm">
+                                  {verifyBusy ? 'جاري التحقق...' : 'تحقق وافتح التحميل'}
+                                </button>
+                              </div>
+                              {verifyError && <p className="verify-error-text">{verifyError}</p>}
+                            </motion.form>
+                          )}
+                        </AnimatePresence>
+
+                        <div className="notion-gate-foot">
+                          <a
+                            href={SITE_CONFIG.buildWhatsappOrderUrl(activeSkill.title)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="notion-wa-inline"
+                          >
+                            <WhatsAppIcon size={16} variant="official" />
+                            <span>عندك سؤال قبل ما تشتري؟ اسألنا على واتساب</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-
-              {/* Compact Bottom Summary (sized so sticky panel fits cleanly inside desktop viewport) */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeSkill.id}
-                  className="inspector-details"
-                  initial={{ opacity: 0.78, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0.78, y: -4 }}
-                  transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <div className="inspector-title-row">
-                    <h3 className="inspector-skill-title">{activeSkill.title}</h3>
-                    <span
-                      className={`manifest-pill ${
-                        activeSkill.status === 'available' ? 'is-ready' : 'is-soon'
-                      }`}
-                    >
-                      {activeSkill.status === 'available'
-                        ? COPY.showcase.statusAvailable
-                        : COPY.showcase.statusSoon}
-                    </span>
-                  </div>
-
-                  <div className="inspector-prompt-strip">
-                    <span className="prompt-strip-label">بتكتب للأداة:</span>
-                    <p className="prompt-strip-text">«{activeSkill.examplePrompt}»</p>
-                  </div>
-
-                  <ul className="inspector-highlights">
-                    {activeSkill.highlights.map((item) => (
-                      <li key={item}>
-                        <CheckIcon size={14} className="tick-icon" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="inspector-cta-group">
-                    <button type="button" onClick={onSelectOffer} className="btn-primary btn-sm">
-                      <span>احصل على الباقة — 500 ج.م</span>
-                      <ArrowIcon size={15} />
-                    </button>
-                    <a
-                      href={SITE_CONFIG.buildWhatsappOrderUrl(activeSkill.title)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-secondary btn-sm"
-                    >
-                      <WhatsAppIcon size={18} variant="official" />
-                      <span>اسأل واتساب</span>
-                    </a>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </div>
-        </div>
-      </div>
+              </div>
+            </motion.article>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

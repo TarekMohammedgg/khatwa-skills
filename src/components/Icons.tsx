@@ -204,3 +204,39 @@ export const SearchIcon: React.FC<IconProps> = ({ className, size = 16 }) => (
     <path d="m16 16 4.2 4.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
   </svg>
 );
+
+export const CloseIcon: React.FC<IconProps> = ({ className, size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+export const LockIcon: React.FC<IconProps> = ({ className, size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <rect x="5" y="11" width="14" height="9.5" rx="2.5" stroke="currentColor" strokeWidth="1.75" />
+    <path
+      d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+export const UnlockIcon: React.FC<IconProps> = ({ className, size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <rect x="5" y="11" width="14" height="9.5" rx="2.5" stroke="currentColor" strokeWidth="1.75" />
+    <path
+      d="M8.5 11V8a3.5 3.5 0 0 1 6.7-1.4"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
