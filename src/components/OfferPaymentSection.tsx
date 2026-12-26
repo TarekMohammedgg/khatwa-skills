@@ -188,7 +188,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
                   rel="noopener noreferrer"
                   className="btn-whatsapp-full"
                 >
-                  <WhatsAppIcon size={19} />
+                  <WhatsAppIcon size={19} variant="white" />
                   <span>{activeCopy.whatsappCta}</span>
                 </a>
 

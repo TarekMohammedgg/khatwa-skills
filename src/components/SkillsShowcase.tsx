@@ -190,7 +190,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                 rel="noopener noreferrer"
                 className="btn-secondary btn-sm"
               >
-                <WhatsAppIcon size={16} />
+                <WhatsAppIcon size={19} variant="official" />
                 <span>اسأل عنها واتساب</span>
               </a>
             </div>

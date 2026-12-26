@@ -148,7 +148,7 @@ export const App: React.FC = () => {
                     rel="noopener noreferrer"
                     className="btn-secondary"
                   >
-                    <WhatsAppIcon size={18} />
+                    <WhatsAppIcon size={20} variant="official" />
                     <span>{COPY.hero.whatsappBtn}</span>
                   </a>
                 </div>
@@ -366,7 +366,7 @@ export const App: React.FC = () => {
                   rel="noopener noreferrer"
                   className="btn-primary agency-cta"
                 >
-                  <WhatsAppIcon size={18} />
+                  <WhatsAppIcon size={18} variant="white" />
                   <span>{COPY.services.cta}</span>
                 </a>
               </div>
@@ -420,7 +420,7 @@ export const App: React.FC = () => {
               rel="noopener noreferrer"
               className="mobile-wa-btn"
             >
-              <WhatsAppIcon size={16} />
+              <WhatsAppIcon size={17} variant="white" />
               <span>واتساب</span>
             </a>
           </div>
