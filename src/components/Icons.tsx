@@ -240,3 +240,22 @@ export const UnlockIcon: React.FC<IconProps> = ({ className, size = 16 }) => (
   </svg>
 );
 
+export const UploadIcon: React.FC<IconProps> = ({ className, size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M12 15.5V5.5m0 0-3.8 3.8M12 5.5l3.8 3.8"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M4.5 15.5v2A2.5 2.5 0 0 0 7 20h10a2.5 2.5 0 0 0 2.5-2.5v-2"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+
