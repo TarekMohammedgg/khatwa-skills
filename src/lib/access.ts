@@ -82,13 +82,14 @@ export async function verifyBuyerAccess(
 
 export async function requestSkillDownload(
   token: string,
-  fileName: string
+  fileName: string,
+  skillId?: string
 ): Promise<{ ok: true; downloadUrl: string } | { ok: false; error: string; expired?: boolean }> {
   try {
     const res = await fetch('/api/download-skill', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, fileName }),
+      body: JSON.stringify({ token, fileName, skillId }),
     });
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
 import {
+  getSkillTypeLabel,
   SKILL_CATEGORIES,
   SKILLS_CATALOG,
   type SkillCategory,
@@ -32,6 +33,7 @@ import {
 } from './Icons';
 
 interface SkillsShowcaseProps {
+  skills?: SkillItem[];
   onSelectOffer: () => void;
 }
 
@@ -42,7 +44,10 @@ const THUMBNAIL_FRAME_BY_VARIANT: Record<SkillItem['demoVariant'], number> = {
   'ad-storyboard': 58,
 };
 
-export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer }) => {
+export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
+  skills = SKILLS_CATALOG,
+  onSelectOffer,
+}) => {
   const [activeCategory, setActiveCategory] = useState<'all' | SkillCategory>('all');
   const [query, setQuery] = useState<string>('');
   const [openSkillId, setOpenSkillId] = useState<string | null>(null);
@@ -62,9 +67,17 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
 
   const playerRef = useRef<PlayerRef>(null);
 
+  const visibleCategories = useMemo(
+    () =>
+      SKILL_CATEGORIES.filter(
+        (cat) => cat.id === 'all' || skills.some((item) => item.category === cat.id)
+      ),
+    [skills]
+  );
+
   const filteredSkills = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SKILLS_CATALOG.filter((s) => {
+    return skills.filter((s) => {
       const catMatch = activeCategory === 'all' || s.category === activeCategory;
       if (!catMatch) return false;
       if (!q) return true;
@@ -72,14 +85,15 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
         s.title.toLowerCase().includes(q) ||
         s.oneLiner.toLowerCase().includes(q) ||
         s.categoryLabel.toLowerCase().includes(q) ||
-        s.fileName.toLowerCase().includes(q)
+        s.fileName.toLowerCase().includes(q) ||
+        getSkillTypeLabel(s.itemType).toLowerCase().includes(q)
       );
     });
-  }, [activeCategory, query]);
+  }, [skills, activeCategory, query]);
 
   const activeSkill = useMemo(
-    () => SKILLS_CATALOG.find((s) => s.id === openSkillId) ?? null,
-    [openSkillId]
+    () => skills.find((s) => s.id === openSkillId) ?? null,
+    [skills, openSkillId]
   );
 
   // Lock body scroll & support Escape key when Notion peek modal is open
@@ -163,7 +177,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
 
     setDownloadError(null);
     setDownloadBusy(true);
-    const result = await requestSkillDownload(buyerSession.token, skill.fileName);
+    const result = await requestSkillDownload(buyerSession.token, skill.fileName, skill.id);
     setDownloadBusy(false);
 
     if (!result.ok) {
@@ -282,12 +296,12 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
           {/* Calm Category Pills + Compact Search */}
           <div className="library-toolbar">
             <div className="library-filter-bar" role="tablist" aria-label="تصفية المكتبة حسب التخصص">
-              {SKILL_CATEGORIES.map((cat) => {
+              {visibleCategories.map((cat) => {
                 const isCurrent = activeCategory === cat.id;
                 const count =
                   cat.id === 'all'
-                    ? SKILLS_CATALOG.length
-                    : SKILLS_CATALOG.filter((s) => s.category === cat.id).length;
+                    ? skills.length
+                    : skills.filter((s) => s.category === cat.id).length;
 
                 return (
                   <button
@@ -320,7 +334,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="ابحث عن مهارة..."
+                placeholder="ابحث عن مهارة أو برومبت..."
                 aria-label="ابحث في مكتبة المهارات"
                 className="library-search-input"
               />
@@ -331,7 +345,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
         {/* Minimal, Premium 3-Column Grid View */}
         {filteredSkills.length === 0 ? (
           <div className="grid-empty-state">
-            <p>مفيش مهارة مطابقة للبحث «{query}».</p>
+            <p>مفيش عنصر مطابق للبحث «{query}».</p>
             <button
               type="button"
               onClick={() => {
@@ -340,7 +354,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
               }}
               className="btn-secondary btn-sm"
             >
-              اعرض كل المهارات
+              اعرض كل المكتبة
             </button>
           </div>
         ) : (
@@ -366,7 +380,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                     }}
                     compositionWidth={1280}
                     compositionHeight={720}
-                    frameToDisplay={THUMBNAIL_FRAME_BY_VARIANT[skill.demoVariant]}
+                    frameToDisplay={THUMBNAIL_FRAME_BY_VARIANT[skill.demoVariant] ?? 62}
                     durationInFrames={180}
                     fps={30}
                     style={{ width: '100%', height: '100%', display: 'block' }}
@@ -380,7 +394,9 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                 {/* Minimal Uncluttered Card Body */}
                 <div className="skill-card-body">
                   <div className="skill-card-meta-row">
-                    <span className="skill-card-cat">{skill.categoryLabel}</span>
+                    <span className="skill-card-cat">
+                      {getSkillTypeLabel(skill.itemType)} · {skill.categoryLabel}
+                    </span>
                     <span
                       className={`manifest-pill ${
                         skill.status === 'available' ? 'is-ready' : 'is-soon'
@@ -499,11 +515,15 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                   {/* Minimal Notion Properties Table */}
                   <dl className="notion-props">
                     <div className="notion-prop-row">
+                      <dt>النوع</dt>
+                      <dd>{getSkillTypeLabel(activeSkill.itemType)}</dd>
+                    </div>
+                    <div className="notion-prop-row">
                       <dt>التصنيف</dt>
                       <dd>{activeSkill.categoryLabel}</dd>
                     </div>
                     <div className="notion-prop-row">
-                      <dt>ملف المهارة</dt>
+                      <dt>اسم الملف</dt>
                       <dd>
                         <code className="notion-mono" dir="ltr">
                           {activeSkill.fileName}
@@ -532,12 +552,12 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
 
                   {/* 3. How to Use Section */}
                   <div className="notion-section">
-                    <h4 className="notion-section-title">إزاي تستخدم المهارة؟</h4>
+                    <h4 className="notion-section-title">إزاي تستخدمها؟</h4>
                     <ol className="notion-steps">
                       <li>
                         <span className="notion-step-num">1</span>
                         <div>
-                          <strong>نزّل ملف المهارة وحطّه في أداتك</strong>
+                          <strong>نزّل الملف وحطّه في أداتك</strong>
                           <p>
                             اسحب ملف <code className="inline-code">{activeSkill.fileName}</code> في{' '}
                             Claude أو Cursor أو Codex أو Antigravity مرة واحدة بس.
@@ -547,9 +567,9 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                       <li>
                         <span className="notion-step-num">2</span>
                         <div>
-                          <strong>نادي المهارة واكتب طلبك بالعربي</strong>
+                          <strong>نادي الأداة واكتب طلبك بالعربي</strong>
                           <p>
-                            اكتب <code className="inline-code">{activeSkill.command}</code> ومعاه فكرتك — المهارة بتشتغل بخطوات:{' '}
+                            اكتب <code className="inline-code">{activeSkill.command}</code> ومعاه فكرتك — بتشتغل بخطوات:{' '}
                             {activeSkill.demoSteps.join(' ← ')}.
                           </p>
                         </div>
@@ -564,47 +584,59 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({ onSelectOffer })
                     </ol>
 
                     {/* Notion Callout: Real Example Prompt */}
-                    <div className="notion-callout">
-                      <div className="notion-callout-top">
-                        <span>مثال للأمر اللي بتكتبه للأداة</span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyPrompt(activeSkill.examplePrompt)}
-                          className="notion-copy-btn"
-                        >
-                          {copiedPrompt ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
-                          <span>{copiedPrompt ? 'اتنسخ' : 'نسخ المثال'}</span>
-                        </button>
+                    {activeSkill.examplePrompt.trim().length > 0 && (
+                      <div className="notion-callout">
+                        <div className="notion-callout-top">
+                          <span>مثال للأمر اللي بتكتبه للأداة</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPrompt(activeSkill.examplePrompt)}
+                            className="notion-copy-btn"
+                          >
+                            {copiedPrompt ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                            <span>{copiedPrompt ? 'اتنسخ' : 'نسخ المثال'}</span>
+                          </button>
+                        </div>
+                        <p className="notion-callout-text">«{activeSkill.examplePrompt}»</p>
                       </div>
-                      <p className="notion-callout-text">«{activeSkill.examplePrompt}»</p>
-                    </div>
+                    )}
                   </div>
 
-                  {/* 4. What's Inside SKILL.md */}
-                  <div className="notion-section">
-                    <h4 className="notion-section-title">اللي جوا ملف المهارة</h4>
-                    <ul className="notion-highlights">
-                      {activeSkill.highlights.map((item) => (
-                        <li key={item}>
-                          <CheckIcon size={15} className="tick-icon" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  {/* 4. What's Inside File */}
+                  {(activeSkill.highlights.length > 0 ||
+                    activeSkill.packageFiles.length > 0 ||
+                    activeSkill.skillMdPreview.length > 0) && (
+                    <div className="notion-section">
+                      <h4 className="notion-section-title">اللي جوا الملف</h4>
+                      {activeSkill.highlights.length > 0 && (
+                        <ul className="notion-highlights">
+                          {activeSkill.highlights.map((item) => (
+                            <li key={item}>
+                              <CheckIcon size={15} className="tick-icon" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
 
-                    <div className="notion-files-strip" dir="ltr">
-                      {activeSkill.packageFiles.map((filePath) => (
-                        <span key={filePath} className="notion-file-token">
-                          <DownloadFileIcon size={13} />
-                          <code>{filePath}</code>
-                        </span>
-                      ))}
+                      {activeSkill.packageFiles.length > 0 && (
+                        <div className="notion-files-strip" dir="ltr">
+                          {activeSkill.packageFiles.map((filePath) => (
+                            <span key={filePath} className="notion-file-token">
+                              <DownloadFileIcon size={13} />
+                              <code>{filePath}</code>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {activeSkill.skillMdPreview.length > 0 && (
+                        <pre className="notion-code-preview">
+                          <code>{activeSkill.skillMdPreview.join('\n')}</code>
+                        </pre>
+                      )}
                     </div>
-
-                    <pre className="notion-code-preview">
-                      <code>{activeSkill.skillMdPreview.join('\n')}</code>
-                    </pre>
-                  </div>
+                  )}
 
                   {/* 5. Bottom Download Link & Pay-to-Unlock Gate */}
                   <div className="notion-gate">

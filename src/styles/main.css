@@ -2769,6 +2769,204 @@ ol {
   background: rgba(255, 255, 255, 0.92);
 }
 
+.admin-skill-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: #eaf8ef;
+  color: #116b34;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.admin-skill-editor {
+  padding: clamp(16px, 2.4vw, 24px);
+  border-radius: 16px;
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-skill-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-skill-editor-head h3 {
+  font-family: 'Thmanyah Display', 'Thmanyah Sans', serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+.admin-skill-editor-head p {
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.admin-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-type-pill {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    border-color 0.15s var(--ease),
+    background-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.admin-type-pill:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.admin-type-pill.is-active {
+  border-color: var(--accent);
+  background: #eef3ff;
+  color: var(--accent-ink);
+}
+
+.admin-textarea {
+  width: 100%;
+  min-height: 86px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+  resize: vertical;
+  transition: border-color 0.16s var(--ease);
+}
+
+.admin-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.admin-skill-editor .admin-input,
+.admin-skill-editor .admin-file-input {
+  background: var(--surface);
+}
+
+.admin-file-hint {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.admin-skill-editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.admin-skills-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-type-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-mini-tab {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.admin-mini-tab:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.admin-mini-tab.is-active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.admin-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface-tint);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-file-uploaded,
+.admin-file-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.admin-file-uploaded {
+  color: #116b34;
+}
+
+.admin-file-missing {
+  color: var(--ink-muted);
+}
+
+.btn-danger-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: opacity 0.15s var(--ease);
+}
+
+.btn-danger-sm:hover {
+  opacity: 0.9;
+}
+
 /* ==========================================================================
    RESPONSIVE RULES
    ========================================================================== */
@@ -3050,7 +3248,8 @@ ol {
     width: 100%;
   }
 
-  .admin-form-foot .btn-primary {
+  .admin-form-foot .btn-primary,
+  .admin-skill-editor-foot .btn-primary {
     width: 100%;
   }
 }

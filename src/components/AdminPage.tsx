@@ -13,6 +13,7 @@ import {
   VodafoneCashLogo,
   WhatsAppIcon,
 } from './Icons';
+import { AdminSkillsTab } from './AdminSkillsTab';
 
 interface PaymentRequestItem {
   id: string;
@@ -48,7 +49,7 @@ interface GeneratedResult {
   alreadyExisted: boolean;
 }
 
-type AdminTab = 'new' | 'requests' | 'buyers';
+type AdminTab = 'new' | 'requests' | 'buyers' | 'skills';
 
 const ADMIN_TOKEN_KEY = 'khatwa_admin_token_v1';
 
@@ -78,6 +79,7 @@ export const AdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('new');
   const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
   const [buyers, setBuyers] = useState<BuyerItem[]>([]);
+  const [skillsCount, setSkillsCount] = useState<number | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
   const [buyerQuery, setBuyerQuery] = useState('');
 
@@ -103,6 +105,7 @@ export const AdminPage: React.FC = () => {
     setToken(null);
     setRequests([]);
     setBuyers([]);
+    setSkillsCount(null);
     setLastGenerated(null);
     setShowCodeModal(false);
   }, []);
@@ -111,24 +114,31 @@ export const AdminPage: React.FC = () => {
     async (activeToken: string) => {
       setDataError(null);
       try {
-        const res = await fetch('/api/admin-actions', {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${activeToken}` },
-        });
-        const data = (await res.json().catch(() => ({}))) as {
+        const [actionsRes, skillsRes] = await Promise.all([
+          fetch('/api/admin-actions', {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${activeToken}` },
+          }),
+          fetch('/api/admin-skills', {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${activeToken}` },
+          }).catch(() => null),
+        ]);
+
+        const data = (await actionsRes.json().catch(() => ({}))) as {
           ok?: boolean;
           requests?: PaymentRequestItem[];
           buyers?: BuyerItem[];
           error?: string;
         };
 
-        if (res.status === 401) {
+        if (actionsRes.status === 401) {
           handleLogout();
           setAuthError(data.error || 'انتهت الجلسة — سجّل دخول مرة تانية.');
           return;
         }
 
-        if (!res.ok || !data.ok) {
+        if (!actionsRes.ok || !data.ok) {
           setDataError(data.error || 'تعذّر تحميل البيانات حالياً.');
           return;
         }
@@ -136,6 +146,16 @@ export const AdminPage: React.FC = () => {
         const nextReqs = data.requests ?? [];
         setRequests(nextReqs);
         setBuyers(data.buyers ?? []);
+
+        if (skillsRes && skillsRes.ok) {
+          const skillsData = (await skillsRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            skills?: unknown[];
+          };
+          if (skillsData.ok && Array.isArray(skillsData.skills)) {
+            setSkillsCount(skillsData.skills.length);
+          }
+        }
       } catch {
         setDataError('مفيش اتصال بالسيرفر حالياً.');
       }
@@ -442,7 +462,7 @@ export const AdminPage: React.FC = () => {
               />
             </a>
             <span className="admin-header-sep" aria-hidden="true">/</span>
-            <h1>إدارة المعاملات والأكواد</h1>
+            <h1>إدارة المعاملات والمهارات</h1>
           </div>
 
           <div className="admin-header-actions">
@@ -554,6 +574,18 @@ export const AdminPage: React.FC = () => {
             <span className="library-filter-label">
               <span>العملاء المفعّلين</span>
               <span className="library-filter-count">{buyers.length}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'skills'}
+            onClick={() => setActiveTab('skills')}
+            className={`library-filter-pill ${activeTab === 'skills' ? 'is-active' : ''}`}
+          >
+            <span className="library-filter-label">
+              <span>المهارات والملفات</span>
+              {skillsCount !== null && <span className="library-filter-count">{skillsCount}</span>}
             </span>
           </button>
         </div>
@@ -858,6 +890,15 @@ export const AdminPage: React.FC = () => {
               </ul>
             )}
           </section>
+        )}
+
+        {/* TAB 4: Skills, Prompts & Video/Visual AI Assets Manager */}
+        {activeTab === 'skills' && (
+          <AdminSkillsTab
+            token={token}
+            onUnauthorized={handleLogout}
+            onCountChange={setSkillsCount}
+          />
         )}
       </main>
 

@@ -1,16 +1,20 @@
 export type SkillStatus = 'available' | 'coming-soon';
 
-export type SkillCategory = 'motion' | 'web' | 'brand' | 'content';
+export type SkillCategory = 'visual' | 'motion' | 'web' | 'brand' | 'content';
+
+export type SkillItemType = 'skill' | 'prompt' | 'workflow' | 'visual-kit' | 'template';
 
 export type SkillDemoVariant = 'motion-reel' | 'brand-system' | 'landing-craft' | 'ad-storyboard';
 
 export interface SkillItem {
   id: string;
+  itemType: SkillItemType;
   demoVariant: SkillDemoVariant;
   status: SkillStatus;
   category: SkillCategory;
   categoryLabel: string;
   fileName: string;
+  storagePath?: string | null;
   command: string;
   version: string;
   bundleSummary: string;
@@ -25,22 +29,43 @@ export interface SkillItem {
   examplePrompt: string;
   packageFiles: string[];
   skillMdPreview: string[];
+  sortOrder?: number;
 }
+
+export const SKILL_ITEM_TYPES: { id: SkillItemType; label: string; shortLabel: string }[] = [
+  { id: 'skill', label: 'مهارة AI (Skill)', shortLabel: 'مهارة Skill' },
+  { id: 'prompt', label: 'برومبت احترافي (Prompt)', shortLabel: 'برومبت Prompt' },
+  { id: 'visual-kit', label: 'فيديو ومحتوى بصري (Visual / Video)', shortLabel: 'محتوى بصري' },
+  { id: 'workflow', label: 'نظام عمل (Workflow)', shortLabel: 'نظام Workflow' },
+  { id: 'template', label: 'قالب جاهز (Template)', shortLabel: 'قالب Template' },
+];
 
 export const SKILL_CATEGORIES: { id: 'all' | SkillCategory; label: string }[] = [
   { id: 'all', label: 'الكل' },
+  { id: 'visual', label: 'فيديو ومحتوى بصري' },
   { id: 'motion', label: 'موشن وإعلانات' },
   { id: 'web', label: 'صفحات هبوط' },
   { id: 'brand', label: 'هوية وبراند' },
   { id: 'content', label: 'محتوى وتسعير' },
 ];
 
+export function getSkillTypeLabel(type: SkillItemType | string | undefined): string {
+  const found = SKILL_ITEM_TYPES.find((t) => t.id === type);
+  return found ? found.shortLabel : 'مهارة Skill';
+}
+
+export function getCategoryLabel(category: SkillCategory | string | undefined): string {
+  const found = SKILL_CATEGORIES.find((c) => c.id === category);
+  return found && found.id !== 'all' ? found.label : 'موشن وإعلانات';
+}
+
 /**
- * مكتبة مهارات خطوة — عدّل أو زوّد أي مهارة جديدة هنا وهتظهر تلقائي في القائمة والبحث والفلاتر.
+ * Fallback static catalog used before /api/skills hydrates from Supabase ("khatwa tools").
  */
 export const SKILLS_CATALOG: SkillItem[] = [
   {
     id: 'motion-studio',
+    itemType: 'skill',
     demoVariant: 'motion-reel',
     status: 'available',
     category: 'motion',
@@ -76,9 +101,11 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '2. وزّع المشاهد على 3 إيقاعات (هوك → قيمة → CTA)',
       '3. استخدم خطوط عربي RTL واضحة وتباين عالي للموبايل',
     ],
+    sortOrder: 10,
   },
   {
     id: 'landing-craft',
+    itemType: 'skill',
     demoVariant: 'landing-craft',
     status: 'available',
     category: 'web',
@@ -114,9 +141,11 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '2. اعرض الدليل والفايدة بدون رغي أو كروت متداخلة',
       '3. قفّل ببلوك دفع مصري مباشر (كاش / إنستا باي / واتساب)',
     ],
+    sortOrder: 20,
   },
   {
     id: 'brand-direction',
+    itemType: 'skill',
     demoVariant: 'brand-system',
     status: 'available',
     category: 'brand',
@@ -152,9 +181,11 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '2. استخرج باليت ألوان متوازنة مع نسب تباين AA/AAA',
       '3. ولّد ملف Tokens جاهز للاستخدام في الموقع والسوشال',
     ],
+    sortOrder: 30,
   },
   {
     id: 'ad-storyboard',
+    itemType: 'prompt',
     demoVariant: 'ad-storyboard',
     status: 'coming-soon',
     category: 'motion',
@@ -189,9 +220,11 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '2. قسّم السكريبت لجدول (الثانية · الصورة · الصوت · النص)',
       '3. اختم بعرض مباشر وخطوة تواصل واضحة على واتساب',
     ],
+    sortOrder: 40,
   },
   {
     id: 'social-content-kit',
+    itemType: 'workflow',
     demoVariant: 'brand-system',
     status: 'coming-soon',
     category: 'content',
@@ -226,9 +259,11 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '2. اكتب عناوين سلايدات قصيرة ومباشرة للموبايل',
       '3. اختم كل بوست بسؤال تفاعلي أو خطوة DM واضحة',
     ],
+    sortOrder: 50,
   },
   {
     id: 'client-proposal',
+    itemType: 'template',
     demoVariant: 'landing-craft',
     status: 'coming-soon',
     category: 'content',
@@ -263,5 +298,6 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '2. قدّم 3 باقات واضحة (أساسية · موصى بها · كاملة)',
       '3. حدّد مواعيد التسليم وشروط التعديل بوضوح',
     ],
+    sortOrder: 60,
   },
 ];

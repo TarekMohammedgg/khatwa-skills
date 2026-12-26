@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { COPY } from './config/copy';
 import { SITE_CONFIG } from './config/site';
-import { SKILLS_CATALOG } from './config/skills';
+import { SKILLS_CATALOG, type SkillItem } from './config/skills';
 import { SkillsShowcase } from './components/SkillsShowcase';
 import { OfferPaymentSection } from './components/OfferPaymentSection';
 import {
@@ -34,6 +34,7 @@ export const App: React.FC = () => {
     typeof window !== 'undefined' &&
     (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'));
 
+  const [skills, setSkills] = useState<SkillItem[]>(SKILLS_CATALOG);
   const [wordIndex, setWordIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
@@ -45,6 +46,24 @@ export const App: React.FC = () => {
       setWordIndex((prev) => (prev + 1) % COPY.hero.rotatingWords.length);
     }, 2600);
     return () => window.clearInterval(id);
+  }, [isAdminRoute]);
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    let active = true;
+    fetch('/api/skills')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; skills?: SkillItem[] } | null) => {
+        if (active && data?.ok && Array.isArray(data.skills) && data.skills.length > 0) {
+          setSkills(data.skills);
+        }
+      })
+      .catch(() => {
+        // Keep static SKILLS_CATALOG fallback silently
+      });
+    return () => {
+      active = false;
+    };
   }, [isAdminRoute]);
 
   if (isAdminRoute) {
@@ -196,7 +215,7 @@ export const App: React.FC = () => {
           </section>
 
           {/* SECTION 2: Competitor-Inspired Skills Library (ui.sh + skills.sh) */}
-          <SkillsShowcase onSelectOffer={scrollToOffer} />
+          <SkillsShowcase skills={skills} onSelectOffer={scrollToOffer} />
 
           {/* SECTION 2: 21st.dev Asymmetric 4-Cell Bento Grid */}
           <section id="why" className="section-block">
@@ -250,7 +269,7 @@ export const App: React.FC = () => {
                     <p>أي مهارة جديدة بنجهّزها ونرفعها بتنزلك في تحديثات الباقة من غير ما تدفع تاني.</p>
                   </div>
                   <div className="manifest-list">
-                    {SKILLS_CATALOG.slice(0, 4).map((skill) => (
+                    {skills.slice(0, 4).map((skill) => (
                       <div key={skill.id} className="manifest-row">
                         <span className="manifest-file">
                           <DownloadFileIcon size={15} />
