@@ -57,7 +57,7 @@ interface SkillFormState {
   examplePrompt: string;
   highlightsText: string;
   skillMdPreviewText: string;
-  sortOrder: string;
+  position: number;
 }
 
 interface AdminSkillsTabProps {
@@ -67,13 +67,6 @@ interface AdminSkillsTabProps {
 }
 
 const ACCEPTED_EXTENSIONS = '.skill,.md,.txt,.json,.zip,.pdf,.yaml,.yml,.tsx,.ts,.js,.csv';
-
-const DEMO_VARIANTS: { id: SkillDemoVariant; label: string }[] = [
-  { id: 'motion-reel', label: 'فيديو وموشن ريلز' },
-  { id: 'brand-system', label: 'هوية وتوجيه بصري' },
-  { id: 'landing-craft', label: 'صفحة هبوط وويب' },
-  { id: 'ad-storyboard', label: 'إعلانات وستوري بورد' },
-];
 
 const EDITABLE_CATEGORIES = SKILL_CATEGORIES.filter(
   (c): c is { id: SkillCategory; label: string } => c.id !== 'all'
@@ -111,12 +104,19 @@ function guessTypeFromFile(fileName: string): SkillItemType {
   return 'skill';
 }
 
-function defaultCategoryForType(type: SkillItemType): SkillCategory {
-  if (type === 'visual-kit') return 'visual';
-  return 'visual';
+function demoVariantForCategory(category: SkillCategory): SkillDemoVariant {
+  if (category === 'web') return 'landing-craft';
+  if (category === 'brand') return 'brand-system';
+  if (category === 'content') return 'ad-storyboard';
+  return 'motion-reel';
 }
 
-function createEmptyForm(nextSortOrder: number): SkillFormState {
+function sortOrderToPosition(sortOrder: number | null | undefined, fallbackPos: number): number {
+  if (typeof sortOrder !== 'number' || !Number.isFinite(sortOrder)) return fallbackPos;
+  return Math.max(1, Math.round(sortOrder / 10));
+}
+
+function createEmptyForm(nextPosition: number): SkillFormState {
   return {
     originalId: null,
     title: '',
@@ -132,11 +132,11 @@ function createEmptyForm(nextSortOrder: number): SkillFormState {
     examplePrompt: '',
     highlightsText: '',
     skillMdPreviewText: '',
-    sortOrder: String(nextSortOrder),
+    position: nextPosition,
   };
 }
 
-function recordToForm(record: DbSkillRecord): SkillFormState {
+function recordToForm(record: DbSkillRecord, indexFallback: number): SkillFormState {
   return {
     originalId: record.id,
     title: record.title || '',
@@ -152,7 +152,7 @@ function recordToForm(record: DbSkillRecord): SkillFormState {
     examplePrompt: record.example_prompt || '',
     highlightsText: arrayToLines(record.highlights),
     skillMdPreviewText: arrayToLines(record.skill_md_preview),
-    sortOrder: String(typeof record.sort_order === 'number' ? record.sort_order : 100),
+    position: sortOrderToPosition(record.sort_order, indexFallback),
   };
 }
 
@@ -172,7 +172,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
-  const [form, setForm] = useState<SkillFormState>(() => createEmptyForm(70));
+  const [form, setForm] = useState<SkillFormState>(() => createEmptyForm(1));
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saveBusy, setSaveBusy] = useState<boolean>(false);
   const [saveStage, setSaveStage] = useState<string | null>(null);
@@ -224,13 +224,18 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
     void loadSkills();
   }, [loadSkills]);
 
-  const nextSortOrder = useMemo(() => {
-    const maxOrder = items.reduce(
-      (max, row) => Math.max(max, typeof row.sort_order === 'number' ? row.sort_order : 0),
-      0
-    );
-    return maxOrder > 0 ? maxOrder + 10 : 10;
-  }, [items]);
+  const nextPosition = items.length + 1;
+
+  const positionOptions = useMemo(() => {
+    const totalSlots = Math.max(items.length + (form.originalId ? 0 : 1), form.position, 6);
+    return Array.from({ length: totalSlots }, (_, idx) => {
+      const pos = idx + 1;
+      let label = `رقم ${pos}`;
+      if (pos === 1) label = 'الأول في المكتبة (1)';
+      else if (pos === totalSlots) label = `الأخير (${pos})`;
+      return { value: pos, label };
+    });
+  }, [items.length, form.originalId, form.position]);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -260,13 +265,13 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       const prettyName = prettifyTitleFromFile(file.name);
 
       setForm((prev) => {
-        const base = startFresh ? createEmptyForm(nextSortOrder) : prev;
+        const base = startFresh ? createEmptyForm(nextPosition) : prev;
         return {
           ...base,
           fileName: file.name,
           title: base.title.trim() ? base.title : prettyName,
           itemType: startFresh ? guessedType : base.itemType,
-          category: startFresh ? defaultCategoryForType(guessedType) : base.category,
+          category: startFresh ? 'visual' : base.category,
         };
       });
 
@@ -310,11 +315,11 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
           });
       }
     },
-    [nextSortOrder]
+    [nextPosition]
   );
 
   const openNewEditor = () => {
-    setForm(createEmptyForm(nextSortOrder));
+    setForm(createEmptyForm(nextPosition));
     setSelectedFile(null);
     setSaveError(null);
     setStatusNotice(null);
@@ -323,8 +328,8 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const openEditEditor = (record: DbSkillRecord) => {
-    setForm(recordToForm(record));
+  const openEditEditor = (record: DbSkillRecord, indexFallback: number) => {
+    setForm(recordToForm(record, indexFallback));
     setSelectedFile(null);
     setSaveError(null);
     setStatusNotice(null);
@@ -446,11 +451,11 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         oneLiner: shortOneLiner || form.title.trim(),
         summary: cleanDesc || form.title.trim(),
         deliverable: form.deliverable.trim() || 'ملف جاهز للتحميل والاستخدام الفوري',
-        demoVariant: form.demoVariant,
+        demoVariant: form.originalId ? form.demoVariant : demoVariantForCategory(form.category),
         examplePrompt: form.examplePrompt.trim(),
         highlights: form.highlightsText,
         skillMdPreview: form.skillMdPreviewText,
-        sortOrder: Number(form.sortOrder) || 100,
+        sortOrder: form.position * 10,
       };
 
       if (uploadedStoragePath !== undefined) {
@@ -775,51 +780,25 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                   </label>
 
                   <label className="admin-field">
-                    <span>الأمر / الاختصار</span>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={form.command}
-                      onChange={(e) => setForm((prev) => ({ ...prev, command: e.target.value }))}
-                      placeholder="/khatwa-vision"
-                      className="admin-input admin-input-mono"
-                    />
-                  </label>
-
-                  <label className="admin-field">
-                    <span>شكل المعاينة المتحركة</span>
+                    <span>ترتيب الظهور في المكتبة</span>
                     <select
-                      value={form.demoVariant}
+                      value={form.position}
                       onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          demoVariant: e.target.value as SkillDemoVariant,
-                        }))
+                        setForm((prev) => ({ ...prev, position: Number(e.target.value) || 1 }))
                       }
                       className="admin-input"
                     >
-                      {DEMO_VARIANTS.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.label}
+                      {positionOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
                         </option>
                       ))}
                     </select>
                   </label>
-
-                  <label className="admin-field">
-                    <span>ترتيب الظهور (الأصغر أولاً)</span>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={form.sortOrder}
-                      onChange={(e) => setForm((prev) => ({ ...prev, sortOrder: e.target.value }))}
-                      className="admin-input admin-input-mono"
-                    />
-                  </label>
                 </div>
 
                 <label className="admin-field">
-                  <span>مثال للأمر اللي بيكتبه العميل</span>
+                  <span>مثال للاستخدام (اختياري)</span>
                   <input
                     type="text"
                     value={form.examplePrompt}
@@ -828,34 +807,6 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                     className="admin-input"
                   />
                 </label>
-
-                <div className="admin-form-grid">
-                  <label className="admin-field">
-                    <span>المميزات (كل نقطة في سطر)</span>
-                    <textarea
-                      rows={3}
-                      value={form.highlightsText}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, highlightsText: e.target.value }))
-                      }
-                      placeholder={'ميزة 1\nميزة 2\nميزة 3'}
-                      className="admin-textarea"
-                    />
-                  </label>
-
-                  <label className="admin-field">
-                    <span>معاينة سريعة من محتوى الملف</span>
-                    <textarea
-                      rows={3}
-                      value={form.skillMdPreviewText}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, skillMdPreviewText: e.target.value }))
-                      }
-                      placeholder="بيتملي أوتوماتيك لو رفعت ملف .md أو .txt"
-                      className="admin-textarea admin-input-mono"
-                    />
-                  </label>
-                </div>
               </div>
             )}
           </div>
@@ -932,7 +883,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         <p className="admin-empty-copy">مفيش عناصر مطابقة حالياً — اسحب أي ملف فوق عشان تضيفه فوراً.</p>
       ) : (
         <ul className="admin-list">
-          {filteredItems.map((item) => {
+          {filteredItems.map((item, idx) => {
             const isConfirming = confirmDeleteId === item.id;
             const hasUploadedFile = Boolean(item.storage_path);
             return (
@@ -966,7 +917,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                 <div className="admin-list-actions">
                   <button
                     type="button"
-                    onClick={() => openEditEditor(item)}
+                    onClick={() => openEditEditor(item, idx + 1)}
                     className="btn-secondary btn-sm"
                   >
                     تعديل
