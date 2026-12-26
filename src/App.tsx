@@ -169,11 +169,11 @@ export const App: React.FC = () => {
                   <span className="strip-note">استلام فوري على واتساب</span>
                 </div>
               </div>
-
-              {/* Hero-195 Live Remotion Studio Showcase */}
-              <SkillsShowcase onSelectOffer={scrollToOffer} />
             </div>
           </section>
+
+          {/* SECTION 2: Competitor-Inspired Skills Library (ui.sh + skills.sh) */}
+          <SkillsShowcase onSelectOffer={scrollToOffer} />
 
           {/* SECTION 2: 21st.dev Asymmetric 4-Cell Bento Grid */}
           <section id="why" className="section-block">
