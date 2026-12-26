@@ -227,7 +227,7 @@ export const App: React.FC = () => {
                     <p>أي مهارة جديدة بنجهّزها ونرفعها بتنزلك في تحديثات الباقة من غير ما تدفع تاني.</p>
                   </div>
                   <div className="manifest-list">
-                    {SKILLS_CATALOG.map((skill) => (
+                    {SKILLS_CATALOG.slice(0, 4).map((skill) => (
                       <div key={skill.id} className="manifest-row">
                         <span className="manifest-file">
                           <DownloadFileIcon size={15} />

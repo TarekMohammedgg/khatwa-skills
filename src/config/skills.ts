@@ -1,6 +1,6 @@
 export type SkillStatus = 'available' | 'coming-soon';
 
-export type SkillCategory = 'motion' | 'web' | 'brand';
+export type SkillCategory = 'motion' | 'web' | 'brand' | 'content';
 
 export type SkillDemoVariant = 'motion-reel' | 'brand-system' | 'landing-craft' | 'ad-storyboard';
 
@@ -14,9 +14,9 @@ export interface SkillItem {
   command: string;
   version: string;
   bundleSummary: string;
-  priceEgp?: number;
   title: string;
   shortTitle: string;
+  oneLiner: string;
   summary: string;
   deliverable: string;
   highlights: string[];
@@ -28,14 +28,15 @@ export interface SkillItem {
 }
 
 export const SKILL_CATEGORIES: { id: 'all' | SkillCategory; label: string }[] = [
-  { id: 'all', label: 'كل المهارات' },
+  { id: 'all', label: 'الكل' },
   { id: 'motion', label: 'موشن وإعلانات' },
   { id: 'web', label: 'صفحات هبوط' },
   { id: 'brand', label: 'هوية وبراند' },
+  { id: 'content', label: 'محتوى وتسعير' },
 ];
 
 /**
- * مكتبة مهارات خطوة — عدّل أو زوّد أي مهارة جديدة هنا وهتظهر تلقائي في المكتبة والفلاتر.
+ * مكتبة مهارات خطوة — عدّل أو زوّد أي مهارة جديدة هنا وهتظهر تلقائي في القائمة والبحث والفلاتر.
  */
 export const SKILLS_CATALOG: SkillItem[] = [
   {
@@ -50,6 +51,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     bundleSummary: 'SKILL.md · 4 قوالب ريلز',
     title: 'مهارة الموشن والريلز الإعلانية',
     shortTitle: 'الموشن والريلز',
+    oneLiner: 'بتحوّل فكرتك في سطرين لسيناريو ومشاهد موشن جاهزة للريلز.',
     summary:
       'بتحوّل فكرتك اللي كتبتها لسكريبت بصري ومشاهد موشن مظبوطة وإيقاع حركة شيك جاهز ينزل ريلز في دقايق.',
     deliverable: 'ملف المهارة + قوالب مشاهد جاهزة',
@@ -87,6 +89,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     bundleSummary: 'SKILL.md · 3 هياكل بيع',
     title: 'مهارة صفحات الهبوط اللي بتبيع',
     shortTitle: 'صفحات الهبوط',
+    oneLiner: 'بتبني وتكتب صفحة هبوط كاملة بهيكلة بيع ودفع مصري مباشر.',
     summary:
       'بتبني وتكتبلك صفحة هبوط بتقنع وبتبيع، بهوية مظبوطة وترتيب أقسام ذكي وأزرار دفع واضحة للسوق المصري.',
     deliverable: 'ملف المهارة + هيكل بيع جاهز',
@@ -124,6 +127,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     bundleSummary: 'SKILL.md · دليل هوية',
     title: 'مهارة الهوية البصرية والتوجيه الفني',
     shortTitle: 'الهوية البصرية',
+    oneLiner: 'بتطلعلك باليت ألوان وخطوط وقواعد براند موحّدة في دقائق.',
     summary:
       'بتطلعلك باليت ألوان مظبوطة، واختيار خطوط، وقواعد استخدام، ونبرة براند واضحة تشتغل بيها في كل حتة.',
     deliverable: 'ملف المهارة + قوالب دليل الهوية',
@@ -161,6 +165,7 @@ export const SKILLS_CATALOG: SkillItem[] = [
     bundleSummary: 'هتتضاف للباقة ببلاش',
     title: 'مهارة سكريبت الإعلانات والستوري بورد',
     shortTitle: 'سكريبت وإعلانات',
+    oneLiner: 'هوك إعلاني لأول 3 ثواني وتقسيمة لقطات للريلز الممولة.',
     summary:
       'بتجهّزلك هوك يشد العين في أول 3 ثواني، وتوزيع لقطات، وكلام إعلاني بيبيع للريلز والإعلانات الممولة.',
     deliverable: 'هتتضاف للباقة ببلاش أول ما تجهز',
@@ -183,6 +188,80 @@ export const SKILLS_CATALOG: SkillItem[] = [
       '1. اكتب 3 بدائل للهوك في أول 3 ثواني حسب نوع الجمهور',
       '2. قسّم السكريبت لجدول (الثانية · الصورة · الصوت · النص)',
       '3. اختم بعرض مباشر وخطوة تواصل واضحة على واتساب',
+    ],
+  },
+  {
+    id: 'social-content-kit',
+    demoVariant: 'brand-system',
+    status: 'coming-soon',
+    category: 'content',
+    categoryLabel: 'محتوى وتسعير',
+    fileName: 'khatwa-social-content.skill',
+    command: '/khatwa-social',
+    version: 'قريب',
+    bundleSummary: 'هتتضاف للباقة ببلاش',
+    title: 'مهارة خطة ومحتوى السوشال ميديا',
+    shortTitle: 'محتوى السوشال',
+    oneLiner: 'بتبني خطة شهر كاملة من البوستات والكاروسيل باللهجة المصرية.',
+    summary:
+      'بتجهّزلك أفكار بوستات، وكابشنز بيع طبيعية بالمصري، وتقسيمة سلايدات كاروسيل تقدر تصمّمها أو تسلّمها لعميلك فوراً.',
+    deliverable: 'هتتضاف للباقة ببلاش أول ما تجهز',
+    highlights: [
+      'خطة محتوى شهرية مترتبة حسب هدف الصفحة',
+      'كابشنز طبيعية بالمصري بعيد عن كلام الروبوتات',
+      'بتتضاف لحسابك تلقائي في تحديثات الباقة',
+    ],
+    demoTagline: 'قريب في الباقة — خطة محتوى كاملة وكاروسيل جاهز للتصميم',
+    demoSteps: ['افهم الجمهور', 'خطط الشهر', 'اكتب السلايدات'],
+    examplePrompt: 'اعملّي خطة 12 بوست وكاروسيل لشهر كامل لبراند ملابس أونلاين في مصر.',
+    packageFiles: [
+      'SKILL.md',
+      'templates/monthly-content-grid.md',
+      'references/egyptian-copy-tone.md',
+    ],
+    skillMdPreview: [
+      'name: khatwa-social-content (coming soon)',
+      'role: Egyptian Social Media Strategist & Carousel Writer',
+      '1. وزّع المحتوى (قيمة · إثبات · عرض بيعي)',
+      '2. اكتب عناوين سلايدات قصيرة ومباشرة للموبايل',
+      '3. اختم كل بوست بسؤال تفاعلي أو خطوة DM واضحة',
+    ],
+  },
+  {
+    id: 'client-proposal',
+    demoVariant: 'landing-craft',
+    status: 'coming-soon',
+    category: 'content',
+    categoryLabel: 'محتوى وتسعير',
+    fileName: 'khatwa-client-proposal.skill',
+    command: '/khatwa-proposal',
+    version: 'قريب',
+    bundleSummary: 'هتتضاف للباقة ببلاش',
+    title: 'مهارة عرض السعر وإقناع العملاء',
+    shortTitle: 'عروض وتسعير',
+    oneLiner: 'بتكتبلك عرض سعر احترافي وباقات شغل تقفل بيها العميل أسرع.',
+    summary:
+      'بتساعدك تقدّم شغلك بشكل احترافي للعملاء في مصر والخليج بباقات واضحة وجدول تسليم ورسالة متابعة مقنعة.',
+    deliverable: 'هتتضاف للباقة ببلاش أول ما تجهز',
+    highlights: [
+      'هيكل عرض سعر جاهز ومرتب للعملاء',
+      'تقسيمة باقات وتسليمات واضحة تمنع الخلاف',
+      'بتنزلك ببلاش أول ما تترفع في الباقة',
+    ],
+    demoTagline: 'قريب في الباقة — قدّم عرض سعر شيك يقفّل الصفقة من أول مرة',
+    demoSteps: ['افهم المشروع', 'قسّم الباقات', 'ابعت العرض'],
+    examplePrompt: 'جهّزلي عرض سعر لعميل مطعم محتاج 8 ريلز وهوية بصرية لمدة شهر.',
+    packageFiles: [
+      'SKILL.md',
+      'templates/proposal-3-tiers.md',
+      'references/whatsapp-followup.md',
+    ],
+    skillMdPreview: [
+      'name: khatwa-client-proposal (coming soon)',
+      'role: Freelance Proposal & Scope Architect',
+      '1. لخّص مشكلة العميل والنتيجة المطلوبة في 3 سطور',
+      '2. قدّم 3 باقات واضحة (أساسية · موصى بها · كاملة)',
+      '3. حدّد مواعيد التسليم وشروط التعديل بوضوح',
     ],
   },
 ];

@@ -197,3 +197,10 @@ export const SkillScriptIcon: React.FC<IconProps> = ({ className, size = 17 }) =
     <path d="M5 6.5h14M5 12h10M5 17.5h12" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
   </svg>
 );
+
+export const SearchIcon: React.FC<IconProps> = ({ className, size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8" />
+    <path d="m16 16 4.2 4.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
