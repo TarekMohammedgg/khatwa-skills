@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { COPY } from '../config/copy';
 import { SITE_CONFIG } from '../config/site';
+import { compressReceiptImage } from '../lib/imageUpload';
 import {
   CheckIcon,
   CopyIcon,
@@ -22,8 +23,86 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
   onCopyPhone,
 }) => {
   const [method, setMethod] = useState<DirectMethod>('vodafone');
+  const [showReceiptForm, setShowReceiptForm] = useState(false);
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState('');
+  const [transferRef, setTransferRef] = useState('');
+  const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
+  const [receiptMime, setReceiptMime] = useState<string | null>(null);
+  const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submittedPhone, setSubmittedPhone] = useState<string | null>(null);
+
   const isVodafone = method === 'vodafone';
   const activeCopy = isVodafone ? COPY.offer.vodafoneCard : COPY.offer.instapayCard;
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setReceiptBase64(null);
+      setReceiptMime(null);
+      setReceiptFileName(null);
+      return;
+    }
+    setSubmitError(null);
+    try {
+      const compressed = await compressReceiptImage(file);
+      setReceiptBase64(compressed.base64);
+      setReceiptMime(compressed.mime);
+      setReceiptFileName(file.name);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'تعذّر قراءة الصورة.');
+    }
+  };
+
+  const handleSubmitReceipt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    if (!receiptBase64 || !receiptMime) {
+      setSubmitError('ارفع صورة سكرين شوت التحويل الأول.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/submit-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: buyerName,
+          phone: buyerPhone,
+          paymentMethod: isVodafone ? 'vodafone_cash' : 'instapay',
+          transferRef,
+          receiptBase64,
+          receiptMime,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        phone?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setSubmitError(data.error || 'تعذّر إرسال الإيصال — ابعته على واتساب وهنفعّلك فوراً.');
+        return;
+      }
+
+      setSubmittedPhone(data.phone || buyerPhone);
+      setBuyerName('');
+      setBuyerPhone('');
+      setTransferRef('');
+      setReceiptBase64(null);
+      setReceiptMime(null);
+      setReceiptFileName(null);
+    } catch {
+      setSubmitError('مفيش اتصال بالسيرفر حالياً — ابعت الإيصال على واتساب وهنفعّلك فوراً.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section id="offer" className="section-block">
@@ -191,6 +270,106 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
                   <WhatsAppIcon size={19} variant="white" />
                   <span>{activeCopy.whatsappCta}</span>
                 </a>
+
+                {/* Optional Direct On-Site Receipt Upload */}
+                <div className="receipt-upload-section">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReceiptForm((prev) => !prev);
+                      setSubmitError(null);
+                    }}
+                    className="receipt-toggle-btn"
+                  >
+                    {showReceiptForm ? 'إخفاء نموذج رفع الإيصال' : 'أو ارفع إيصال التحويل هنا مباشرة (الاسم + الرقم + السكرين)'}
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {showReceiptForm && (
+                      <motion.div
+                        className="receipt-drawer"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                      >
+                        {submittedPhone ? (
+                          <div className="receipt-success-box" role="status">
+                            <strong>تم استلام إيصال التحويل بنجاح</strong>
+                            <p>
+                              بنراجع التحويل لرقم <code dir="ltr">{submittedPhone}</code> وهنبعتلك كود التفعيل على واتساب خلال دقايق.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setSubmittedPhone(null)}
+                              className="btn-secondary btn-sm"
+                            >
+                              إرسال إيصال آخر
+                            </button>
+                          </div>
+                        ) : (
+                          <form onSubmit={handleSubmitReceipt} className="receipt-form">
+                            <div className="receipt-form-row">
+                              <input
+                                type="text"
+                                required
+                                value={buyerName}
+                                onChange={(e) => setBuyerName(e.target.value)}
+                                placeholder="اسمك"
+                                aria-label="اسمك"
+                                className="verify-input"
+                              />
+                              <input
+                                type="tel"
+                                dir="ltr"
+                                required
+                                value={buyerPhone}
+                                onChange={(e) => setBuyerPhone(e.target.value)}
+                                placeholder="رقم الواتساب (010...)"
+                                aria-label="رقم الواتساب"
+                                className="verify-input"
+                              />
+                            </div>
+
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={transferRef}
+                              onChange={(e) => setTransferRef(e.target.value)}
+                              placeholder="رقم العملية أو المرجع (اختياري)"
+                              aria-label="رقم العملية"
+                              className="verify-input"
+                            />
+
+                            <label className="receipt-file-drop">
+                              <span>
+                                {receiptFileName
+                                  ? `تم اختيار السكرين: ${receiptFileName}`
+                                  : 'ارفع صورة سكرين شوت التحويل (JPG / PNG)'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleFileChange}
+                                className="sr-only-input"
+                              />
+                            </label>
+
+                            {submitError && <p className="verify-error-text">{submitError}</p>}
+
+                            <button
+                              type="submit"
+                              disabled={submitting}
+                              className="btn-primary btn-sm"
+                            >
+                              {submitting ? 'جاري رفع الإيصال...' : 'إرسال الإيصال لتفعيل الحساب'}
+                            </button>
+                          </form>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
 
                 <p className="transfer-footnote">{activeCopy.note}</p>
               </motion.div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { COPY } from './config/copy';
 import { SITE_CONFIG } from './config/site';
@@ -20,6 +20,8 @@ import {
   WhatsAppIcon,
 } from './components/Icons';
 
+const AdminPage = lazy(() => import('./components/AdminPage'));
+
 const AI_TOOLS = [
   { name: 'Claude', note: 'Desktop & Code', Icon: ClaudeIcon },
   { name: 'Codex', note: 'CLI & Agent', Icon: CodexIcon },
@@ -28,17 +30,38 @@ const AI_TOOLS = [
 ];
 
 export const App: React.FC = () => {
+  const isAdminRoute =
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'));
+
   const [wordIndex, setWordIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
   const [selectedService, setSelectedService] = useState<string>(COPY.services.list[0]);
 
   useEffect(() => {
+    if (isAdminRoute) return;
     const id = window.setInterval(() => {
       setWordIndex((prev) => (prev + 1) % COPY.hero.rotatingWords.length);
     }, 2600);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isAdminRoute]);
+
+  if (isAdminRoute) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <Suspense
+          fallback={
+            <div className="admin-login-shell">
+              <p>جاري تحميل لوحة الإدارة...</p>
+            </div>
+          }
+        >
+          <AdminPage />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
 
   const handleCopyPhone = async () => {
     try {
