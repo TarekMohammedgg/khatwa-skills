@@ -312,7 +312,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const paymentMethod = body.paymentMethod === 'instapay' ? 'instapay' : 'vodafone_cash';
       const amountEgp = Number.isFinite(Number(body.amountEgp)) && Number(body.amountEgp) > 0
         ? Math.round(Number(body.amountEgp))
-        : 500;
+        : 250;
       const transferRef = String(body.transferRef || '').trim().slice(0, 100) || null;
 
       if (phone.length < 10) {

@@ -143,7 +143,7 @@ export const App: React.FC = () => {
               </ul>
 
               <a href="#offer" className="nav-cta-btn">
-                <span>اطلبها — 500 ج.م</span>
+                <span>اطلبها — من 250 ج.م</span>
                 <ArrowIcon size={15} />
               </a>
             </nav>
@@ -181,7 +181,7 @@ export const App: React.FC = () => {
 
                 <div className="hero-cta-row">
                   <a href="#offer" className="btn-primary hero-primary-btn">
-                    <span>احصل على الباقة — 500 ج.م</span>
+                    <span>احصل على الباقة — من 250 ج.م</span>
                     <ArrowIcon size={17} />
                   </a>
                   <a
@@ -254,10 +254,10 @@ export const App: React.FC = () => {
                   <div className="bento-metric-top">
                     <span className="bento-metric-label">مرة واحدة مدى الحياة</span>
                     <div className="bento-metric-figure">
-                      <span>500</span>
+                      <span>600</span>
                       <small>ج.م</small>
                     </div>
-                    <span className="bento-metric-compare">بدل 950 ج.م · بدون اشتراك شهري</span>
+                    <span className="bento-metric-compare">4 مهارات بدل 1,000 ج.م · مهارة بـ 250 · مهارتين بـ 400 · بدون اشتراك شهري</span>
                   </div>
                   <p className="bento-metric-foot">{COPY.why.bottomNote}</p>
                 </li>
@@ -443,7 +443,7 @@ export const App: React.FC = () => {
         {/* Mobile Sticky Quick Action Bar */}
         <div className="mobile-sticky-bar" aria-label="إجراء سريع للدفع">
           <div className="mobile-sticky-price">
-            <strong>500 ج.م</strong>
+            <strong>من 250 ج.م</strong>
             <span>كاش أو إنستا باي</span>
           </div>
           <div className="mobile-sticky-actions">

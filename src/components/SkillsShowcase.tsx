@@ -644,11 +644,11 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                       <div className="notion-gate-row">
                         <div className="notion-gate-copy">
                           <strong>المهارة دي هتتضاف لحسابك ببلاش أول ما تجهز</strong>
-                          <p>لو اشتريت باقة خطوة بـ 500 ج.م، كل المهارات الجديدة بتنزلّك بدون أي رسوم إضافية.</p>
+                          <p>لو اشتريت باقة خطوة (مهارة بـ 250 ج.م · مهارتين بـ 400 · 4 مهارات بـ 600)، كل المهارات الجديدة بتنزلّك بدون أي رسوم إضافية.</p>
                         </div>
                         <div className="notion-gate-actions">
                           <button type="button" onClick={handlePayFromModal} className="btn-primary btn-sm">
-                            <span>احجز الباقة — 500 ج.م</span>
+                            <span>احجز الباقة — من 250 ج.م</span>
                             <ArrowIcon size={15} />
                           </button>
                         </div>
@@ -690,7 +690,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                               <LockIcon size={14} />
                               <span>رابط تحميل {activeSkill.fileName}</span>
                             </span>
-                            <strong>ادفع مرة واحدة (500 ج.م) وافتح كل مهارات خطوة</strong>
+                            <strong>ادفع مرة واحدة (مهارة بـ 250 · مهارتين بـ 400 · 4 مهارات بـ 600 ج.م) وافتح مهارات خطوة</strong>
                             <p>
                               الدفع بفودافون كاش أو إنستا باي على {SITE_CONFIG.paymentPhoneDisplay}، وبتستلم كود تفعيل يفتحلك التحميل فوراً على أي جهاز.
                             </p>
@@ -698,7 +698,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
 
                           <div className="notion-gate-actions">
                             <button type="button" onClick={handlePayFromModal} className="btn-primary">
-                              <span>ادفع واحصل على المهارة — 500 ج.م</span>
+                              <span>ادفع واحصل على المهارة — من 250 ج.م</span>
                               <ArrowIcon size={16} />
                             </button>
                             <button

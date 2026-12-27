@@ -87,7 +87,7 @@ export const AdminPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'vodafone_cash' | 'instapay'>('vodafone_cash');
-  const [amountEgp, setAmountEgp] = useState('500');
+  const [amountEgp, setAmountEgp] = useState('250');
   const [transferRef, setTransferRef] = useState('');
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [receiptMime, setReceiptMime] = useState<string | null>(null);
@@ -234,7 +234,7 @@ export const AdminPage: React.FC = () => {
           fullName,
           phone,
           paymentMethod,
-          amountEgp: Number(amountEgp) || 500,
+          amountEgp: Number(amountEgp) || 250,
           transferRef,
           receiptBase64,
           receiptMime,

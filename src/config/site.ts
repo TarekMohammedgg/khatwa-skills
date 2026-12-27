@@ -5,8 +5,14 @@ export const SITE_CONFIG = {
   agencyName: 'خطوة Agency',
 
   // Pricing (Egyptian Pounds only)
-  priceEgp: 500,
-  compareAtEgp: 950,
+  // Bundles: 1 skill = 250, 2 skills = 400, 4 skills = 600 (saves 400 vs 4x250)
+  bundles: [
+    { skills: 1, priceEgp: 250 },
+    { skills: 2, priceEgp: 400 },
+    { skills: 4, priceEgp: 600 },
+  ],
+  priceEgp: 250,
+  compareAtEgp: 1000,
 
   // Local Egypt Payment (Vodafone Cash & InstaPay) & WhatsApp
   paymentPhoneDisplay: '01063519131',
@@ -26,8 +32,8 @@ export const SITE_CONFIG = {
           : 'فودافون كاش / إنستا باي';
 
     const msg = skillTitle
-      ? `أهلاً خطوة، حوّلت 500 جنيه (${channelLabel}) على رقم 01063519131 عشان أستلم: ${skillTitle}. هبعت الإيصال دلوقتي.`
-      : `أهلاً خطوة، حوّلت 500 جنيه (${channelLabel}) على رقم 01063519131 عشان أستلم ملف المهارة. هبعت الإيصال دلوقتي.`;
+      ? `أهلاً خطوة، حوّلت تمن الباقة (${channelLabel}) على رقم 01063519131 عشان أستلم: ${skillTitle}. الباقات: مهارة 250 / مهارتين 400 / 4 مهارات 600 جنيه. هبعت الإيصال دلوقتي.`
+      : `أهلاً خطوة، حوّلت تمن الباقة (${channelLabel}) على رقم 01063519131 عشان أستلم ملف المهارة. الباقات: مهارة 250 / مهارتين 400 / 4 مهارات 600 جنيه. هبعت الإيصال دلوقتي.`;
 
     return `https://wa.me/${this.whatsappInternational}?text=${encodeURIComponent(msg)}`;
   },

@@ -9,11 +9,11 @@
 
 ## Pricing & Payment Channels (Direct, No Modal)
 - **International (Gumroad):** `$10` USD — redirects buyer directly to the Gumroad checkout URL (`SITE_CONFIG.gumroadUrl`) for instant file delivery.
-- **Local Egypt (Vodafone Cash / InstaPay):** `500 ج.م` (500 EGP) — direct transfer to `01063519131` with one-click copy and direct WhatsApp confirmation (`https://wa.me/201063519131`) to receive the skill file immediately.
+- **Local Egypt (Vodafone Cash / InstaPay):** bundles — 1 skill `250 ج.م`, 2 skills `400 ج.م`, 4 skills `600 ج.م` (instead of 1,000) — direct transfer to `01063519131` with one-click copy and direct WhatsApp confirmation (`https://wa.me/201063519131`) to receive the skill file immediately.
 
 ## Audience & Goal (Persuade Mode)
 - **Audience:** Arab creators, freelancers, agency owners, and solo builders who want studio-grade AI workflows without spending months configuring prompts or paying monthly retainers.
-- **Primary Action:** Buy immediately via Gumroad (`$10`) or complete a Vodafone Cash / InstaPay transfer (`500 ج.م` to `01063519131`) and confirm on WhatsApp.
+- **Primary Action:** Buy immediately via Gumroad (`$10`) or complete a Vodafone Cash / InstaPay transfer (bundle price `250` / `400` / `600 ج.م` to `01063519131`) and confirm on WhatsApp.
 
 ## Constraints
 - Visual identity inherits Khatwa Agency's established deep-navy & electric-cobalt world (`#00072d`, `#051650`, `#0a2472`, `#123499`, `#254cc2`, `#1e3df5`, `#6fc8ff`, `#e7ecfb`, `#f6f8ff`) and self-hosted `Thmanyah Display` + `Thmanyah Sans` typography.

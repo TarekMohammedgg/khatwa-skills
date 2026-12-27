@@ -27,6 +27,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [transferRef, setTransferRef] = useState('');
+  const [bundleAmount, setBundleAmount] = useState(600);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [receiptMime, setReceiptMime] = useState<string | null>(null);
   const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
           phone: buyerPhone,
           paymentMethod: isVodafone ? 'vodafone_cash' : 'instapay',
           transferRef,
+          amountEgp: bundleAmount,
           receiptBase64,
           receiptMime,
         }),
@@ -118,12 +120,12 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
           <div className="checkout-summary">
             <div className="checkout-price-block">
               <div className="checkout-price-line">
-                <span className="checkout-price-now">500</span>
+                <span className="checkout-price-now">600</span>
                 <span className="checkout-price-currency">ج.م</span>
-                <span className="checkout-price-was">بدل 950 ج.م</span>
+                <span className="checkout-price-was">باقة 4 مهارات بدل 1,000 ج.م</span>
               </div>
               <p className="checkout-price-meta">
-                دفع مرة واحدة · بدون اشتراك شهري · تحديثات الباقة ببلاش
+                مهارة بـ 250 ج.م · مهارتين بـ 400 ج.م · 4 مهارات بـ 600 ج.م (توفير 400) · دفع مرة واحدة · بدون اشتراك شهري
               </p>
             </div>
 
@@ -330,6 +332,17 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
                                 className="verify-input"
                               />
                             </div>
+
+                            <select
+                              value={bundleAmount}
+                              onChange={(e) => setBundleAmount(Number(e.target.value))}
+                              aria-label="الباقة اللي حوّلت تمنها"
+                              className="verify-input"
+                            >
+                              <option value={250}>مهارة واحدة — 250 ج.م</option>
+                              <option value={400}>مهارتين — 400 ج.م</option>
+                              <option value={600}>4 مهارات — 600 ج.م</option>
+                            </select>
 
                             <input
                               type="text"

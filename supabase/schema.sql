@@ -106,7 +106,7 @@ create table if not exists public.payment_requests (
   phone text not null,
   payment_method text not null default 'vodafone_cash'
     check (payment_method in ('vodafone_cash', 'instapay')),
-  amount_egp integer not null default 500,
+  amount_egp integer not null default 250,
   receipt_path text,
   transfer_ref text,
   source text not null default 'whatsapp'
@@ -182,7 +182,7 @@ create or replace function public.approve_buyer(
   p_phone text,
   p_full_name text default null,
   p_payment_method text default 'vodafone_cash',
-  p_amount_egp integer default 500,
+  p_amount_egp integer default 250,
   p_transfer_ref text default null
 )
 returns table (
