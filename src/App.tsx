@@ -117,6 +117,20 @@ export const App: React.FC = () => {
           {COPY.skipLink}
         </a>
 
+        {/* Offer banner */}
+        <div className="offer-banner" role="region" aria-label="عرض الباقة">
+          <div className="container offer-banner-inner">
+            <p className="offer-banner-text">
+              <strong>مهارتين جاهزين دلوقتي:</strong> واحدة بـ250 ج.م، والاتنين مع بعض
+              بـ400 بدل 500 — وفّر 100. ادفع فودافون كاش أو إنستا باي واستلم على واتساب.
+            </p>
+            <a href="#offer" className="offer-banner-cta">
+              <span>اطلب دلوقتي</span>
+              <ArrowIcon size={14} />
+            </a>
+          </div>
+        </div>
+
         {/* Minimal Floating 21st.dev Pill Navbar */}
         <header className="site-header">
           <div className="container">

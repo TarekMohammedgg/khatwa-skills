@@ -166,6 +166,70 @@ ol {
   max-width: 780px;
 }
 
+
+/* ==========================================================================
+   OFFER BANNER
+   ========================================================================== */
+
+.offer-banner {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.offer-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-block: 10px;
+}
+
+.offer-banner-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.offer-banner-text strong {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.offer-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.16s var(--ease), transform 0.16s var(--ease);
+}
+
+.offer-banner-cta:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .offer-banner-inner {
+    flex-direction: column;
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .offer-banner-text {
+    font-size: 13.5px;
+  }
+}
+
 /* ==========================================================================
    FLOATING 21ST.DEV PILL NAVBAR
    ========================================================================== */
