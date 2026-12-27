@@ -121,8 +121,8 @@ export const App: React.FC = () => {
         <div className="offer-banner" role="region" aria-label="عرض الباقة">
           <div className="container offer-banner-inner">
             <p className="offer-banner-text">
-              <strong>مهارتين جاهزين دلوقتي:</strong> واحدة بـ250 ج.م، والاتنين مع بعض
-              بـ400 بدل 500 — وفّر 100. ادفع فودافون كاش أو إنستا باي واستلم على واتساب.
+              <strong>عرض المهارتين:</strong> الاتنين مع بعض بـ400 بدل 500 ج.م — وفّر
+              100 جنيه، أو خد واحدة بـ250.
             </p>
             <a href="#offer" className="offer-banner-cta">
               <span>اطلب دلوقتي</span>
@@ -175,7 +175,7 @@ export const App: React.FC = () => {
             <div className="container hero-inner">
               <div className="hero-header-stack">
                 <h1 id="hero-heading" className="hero-heading">
-                  <span>مهارات جاهزة تحمّلها في ثواني</span>
+                  <span>اكتب فكرتك… وسيب المونتاج عليها</span>
                   <span className="hero-heading-row2">
                     <span>{COPY.hero.line3Prefix}</span>{' '}
                     <span className="hero-rotating-slot">
@@ -199,7 +199,7 @@ export const App: React.FC = () => {
 
                 <div className="hero-cta-row">
                   <a href="#offer" className="btn-primary hero-primary-btn">
-                    <span>احصل على الباقة — من 250 ج.م</span>
+                    <span>خد المهارتين بـ400 بدل 500</span>
                     <ArrowIcon size={17} />
                   </a>
                   <a
@@ -227,6 +227,43 @@ export const App: React.FC = () => {
                     </span>
                   </div>
                   <span className="strip-note">استلام فوري على واتساب</span>
+                </div>
+
+                {/* Big offer panel: the deal, impossible to miss */}
+                <div className="hero-offer-panel" role="region" aria-label="عرض المهارتين">
+                  <span className="hero-offer-badge">عرض المهارتين الجاهزتين</span>
+                  <h2 className="hero-offer-title">
+                    ستايل إخباري يشد العين، ووايت مينيمال يليق على أي براند —
+                    الاتنين في إيدك من أول تحويل
+                  </h2>
+                  <div className="hero-offer-price-row">
+                    <span className="hero-offer-price">
+                      400<small> ج.م</small>
+                    </span>
+                    <span className="hero-offer-was">بدل 500 ج.م</span>
+                    <span className="hero-offer-save">وفّر 100 جنيه</span>
+                  </div>
+                  <p className="hero-offer-single">
+                    وعايز واحدة بس؟ خد أي مهارة بـ250 ج.م — دفع مرة واحدة، من غير اشتراك شهري.
+                  </p>
+                  <a href="#offer" className="hero-offer-cta">
+                    <span>اطلب المهارتين دلوقتي</span>
+                    <ArrowIcon size={17} />
+                  </a>
+                  <ul className="hero-offer-trust">
+                    <li>
+                      <CheckIcon size={15} />
+                      <span>ادفع فودافون كاش أو إنستا باي من موبايلك</span>
+                    </li>
+                    <li>
+                      <CheckIcon size={15} />
+                      <span>ابعت الإيصال واستلم الملف على واتساب في ساعتها</span>
+                    </li>
+                    <li>
+                      <CheckIcon size={15} />
+                      <span>الفيديوهات اللي تحت شغل المهارتين الحقيقي، شوفها قبل ما تدفع</span>
+                    </li>
+                  </ul>
                 </div>
               </div>
             </div>
