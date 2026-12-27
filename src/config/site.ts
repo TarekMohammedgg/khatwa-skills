@@ -5,14 +5,13 @@ export const SITE_CONFIG = {
   agencyName: 'خطوة Agency',
 
   // Pricing (Egyptian Pounds only)
-  // Bundles: 1 skill = 250, 2 skills = 400, 4 skills = 600 (saves 400 vs 4x250)
+  // Bundles: 1 skill = 250, both skills = 400 (saves 100 vs 2x250)
   bundles: [
     { skills: 1, priceEgp: 250 },
     { skills: 2, priceEgp: 400 },
-    { skills: 4, priceEgp: 600 },
   ],
   priceEgp: 250,
-  compareAtEgp: 1000,
+  compareAtEgp: 500,
 
   // Local Egypt Payment (Vodafone Cash & InstaPay) & WhatsApp
   paymentPhoneDisplay: '01063519131',

@@ -66,8 +66,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   const phone = normalizeEgyptPhone(String(body.phone || ''));
   const paymentMethod = body.paymentMethod === 'instapay' ? 'instapay' : 'vodafone_cash';
   const transferRef = String(body.transferRef || '').trim().slice(0, 100) || null;
-  // Bundle prices: 1 skill = 250, 2 skills = 400, 4 skills = 600 EGP
-  const amountEgp = [250, 400, 600].includes(Number(body.amountEgp)) ? Number(body.amountEgp) : 250;
+  // Bundle prices: 1 skill = 250, both skills = 400 EGP
+  const amountEgp = [250, 400].includes(Number(body.amountEgp)) ? Number(body.amountEgp) : 250;
 
   if (fullName.length < 2) {
     return res.status(400).json({ ok: false, error: 'اكتب اسمك بشكل صحيح.' });
