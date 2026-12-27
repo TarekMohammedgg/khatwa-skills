@@ -55,9 +55,11 @@ export const App: React.FC = () => {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { ok?: boolean; skills?: SkillItem[] } | null) => {
         if (active && data?.ok && Array.isArray(data.skills) && data.skills.length > 0) {
-          const apiIds = new Set(data.skills.map((s) => s.id));
-          const pinned = SKILLS_CATALOG.filter((s) => s.videoSrc && !apiIds.has(s.id));
-          setSkills([...pinned, ...data.skills]);
+          const allowedIds = new Set(SKILLS_CATALOG.map((s) => s.id));
+          const apiSkills = data.skills.filter((s) => allowedIds.has(s.id));
+          const apiIds = new Set(apiSkills.map((s) => s.id));
+          const pinned = SKILLS_CATALOG.filter((s) => !apiIds.has(s.id));
+          setSkills([...pinned, ...apiSkills]);
         }
       })
       .catch(() => {
@@ -256,10 +258,10 @@ export const App: React.FC = () => {
                   <div className="bento-metric-top">
                     <span className="bento-metric-label">مرة واحدة مدى الحياة</span>
                     <div className="bento-metric-figure">
-                      <span>600</span>
+                      <span>400</span>
                       <small>ج.م</small>
                     </div>
-                    <span className="bento-metric-compare">4 مهارات بدل 1,000 ج.م · مهارة بـ 250 · مهارتين بـ 400 · بدون اشتراك شهري</span>
+                    <span className="bento-metric-compare">المهارتين مع بعض بدل 500 ج.م · مهارة واحدة بـ 250 · بدون اشتراك شهري</span>
                   </div>
                   <p className="bento-metric-foot">{COPY.why.bottomNote}</p>
                 </li>
