@@ -55,7 +55,9 @@ export const App: React.FC = () => {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { ok?: boolean; skills?: SkillItem[] } | null) => {
         if (active && data?.ok && Array.isArray(data.skills) && data.skills.length > 0) {
-          setSkills(data.skills);
+          const apiIds = new Set(data.skills.map((s) => s.id));
+          const pinned = SKILLS_CATALOG.filter((s) => s.videoSrc && !apiIds.has(s.id));
+          setSkills([...pinned, ...data.skills]);
         }
       })
       .catch(() => {

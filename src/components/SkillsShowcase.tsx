@@ -369,6 +369,19 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
               >
                 {/* Clean Frozen Animation Frame Thumbnail */}
                 <div className="skill-card-thumb" dir="ltr">
+                  {skill.videoSrc ? (
+                    <video
+                      src={skill.videoSrc}
+                      poster={skill.videoPoster}
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})}
+                      onMouseLeave={(e) => e.currentTarget.pause()}
+                    />
+                  ) : (
                   <Thumbnail
                     component={SkillReelComposition}
                     inputProps={{
@@ -385,6 +398,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                     fps={30}
                     style={{ width: '100%', height: '100%', display: 'block' }}
                   />
+                  )}
 
                   <span className="skill-card-play-cue" aria-hidden="true">
                     <PlayIcon size={15} />
@@ -469,6 +483,17 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                 {/* 1. Live Motion Video Preview */}
                 <div className="notion-video-frame">
                   <div className="studio-player-stage" dir="ltr">
+                    {activeSkill.videoSrc ? (
+                      <video
+                        key={activeSkill.id}
+                        src={activeSkill.videoSrc}
+                        poster={activeSkill.videoPoster}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}
+                      />
+                    ) : (
                     <Player
                       key={activeSkill.id}
                       ref={playerRef}
@@ -490,6 +515,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                       controls={false}
                       acknowledgeRemotionLicense
                     />
+                    )}
                   </div>
 
                   <button
