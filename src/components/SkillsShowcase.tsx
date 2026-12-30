@@ -334,7 +334,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="ابحث عن مهارة أو برومبت..."
+                placeholder="ابحث عن مهارة أو ستايل..."
                 aria-label="ابحث في مكتبة المهارات"
                 className="library-search-input"
               />
@@ -377,7 +377,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                       loop
                       playsInline
                       preload="metadata"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      className="skill-card-video"
                       onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})}
                       onMouseLeave={(e) => e.currentTarget.pause()}
                     />
@@ -461,38 +461,53 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               {/* Notion Minimal Top Utility Bar */}
-              <div className="notion-topbar">
-                <div className="notion-breadcrumb">
-                  <span>مكتبة خطوة</span>
-                  <span aria-hidden="true">/</span>
-                  <strong>{activeSkill.shortTitle}</strong>
-                </div>
+              <div className="notion-topbar-wrap">
+                <span className="notion-sheet-handle" aria-hidden="true" />
+                <div className="notion-topbar">
+                  <div className="notion-breadcrumb">
+                    <span className="notion-breadcrumb-root">مكتبة خطوة</span>
+                    <span className="notion-breadcrumb-sep" aria-hidden="true">/</span>
+                    <strong>{activeSkill.shortTitle}</strong>
+                    <span
+                      className={`manifest-pill notion-topbar-pill ${
+                        activeSkill.status === 'available' ? 'is-ready' : 'is-soon'
+                      }`}
+                    >
+                      {activeSkill.status === 'available' ? 'جاهزة' : 'قريب'}
+                    </span>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="notion-close-btn"
-                  aria-label="إغلاق الصفحة"
-                >
-                  <CloseIcon size={17} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    className="notion-close-btn"
+                    aria-label="إغلاق الصفحة"
+                  >
+                    <CloseIcon size={18} />
+                  </button>
+                </div>
               </div>
 
               {/* Scrollable Notion Document Body */}
               <div className="notion-scroll-body">
                 {/* 1. Live Motion Video Preview */}
                 <div className="notion-video-frame">
-                  <div className="studio-player-stage" dir="ltr">
+                  <div
+                    className={`studio-player-stage ${activeSkill.videoSrc ? 'is-reel' : ''}`}
+                    dir="ltr"
+                  >
                     {activeSkill.videoSrc ? (
-                      <video
-                        key={activeSkill.id}
-                        src={activeSkill.videoSrc}
-                        poster={activeSkill.videoPoster}
-                        controls
-                        playsInline
-                        preload="metadata"
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}
-                      />
+                      <div className="reel-player-shell">
+                        <video
+                          key={activeSkill.id}
+                          src={activeSkill.videoSrc}
+                          poster={activeSkill.videoPoster}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="reel-player-video"
+                        />
+                      </div>
                     ) : (
                     <Player
                       key={activeSkill.id}
@@ -560,7 +575,11 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                     </div>
                     <div className="notion-prop-row">
                       <dt>الأدوات المدعومة</dt>
-                      <dd dir="ltr">Claude · Cursor · Codex · Antigravity</dd>
+                      <dd>
+                        <span className="notion-ltr-val" dir="ltr">
+                          Claude · Cursor · Codex · Antigravity
+                        </span>
+                      </dd>
                     </div>
                     <div className="notion-prop-row">
                       <dt>الحالة</dt>
@@ -667,9 +686,22 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                       )}
 
                       {activeSkill.skillMdPreview.length > 0 && (
-                        <pre className="notion-code-preview">
-                          <code>{activeSkill.skillMdPreview.join('\n')}</code>
-                        </pre>
+                        <div className="notion-code-preview" aria-label="ملخص ملف SKILL.md">
+                          <div className="notion-code-preview-head" dir="ltr">
+                            <span>SKILL.md</span>
+                          </div>
+                          <div className="notion-code-lines">
+                            {activeSkill.skillMdPreview.map((line, i) => (
+                              <div
+                                key={`${i}-${line}`}
+                                className={`notion-code-line ${i === 0 ? 'is-meta' : ''}`}
+                                dir={i === 0 ? 'ltr' : 'auto'}
+                              >
+                                {line}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}
@@ -806,6 +838,47 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Mobile-First Sticky Action Bar inside Skill Sheet */}
+              <div className="notion-sticky-foot">
+                {activeSkill.status === 'available' && buyerSession ? (
+                  <button
+                    type="button"
+                    disabled={downloadBusy}
+                    onClick={() => handleDownloadSkill(activeSkill)}
+                    className="btn-primary notion-sticky-primary"
+                  >
+                    <DownloadFileIcon size={16} />
+                    <span>{downloadBusy ? 'جاري تجهيز الملف...' : 'حمّل المهارة الآن'}</span>
+                  </button>
+                ) : (
+                  <>
+                    <div className="notion-sticky-meta">
+                      <strong>من 250 ج.م</strong>
+                      <span>الـ 3 مع بعض بـ 500</span>
+                    </div>
+                    <div className="notion-sticky-actions">
+                      <button
+                        type="button"
+                        onClick={handlePayFromModal}
+                        className="btn-primary notion-sticky-primary"
+                      >
+                        <span>{activeSkill.status === 'coming-soon' ? 'احجز الباقة' : 'اطلب المهارة'}</span>
+                        <ArrowIcon size={15} />
+                      </button>
+                      <a
+                        href={SITE_CONFIG.buildWhatsappOrderUrl(activeSkill.title)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="notion-sticky-wa"
+                        aria-label="اسألنا على واتساب"
+                      >
+                        <WhatsAppIcon size={18} variant="white" />
+                      </a>
+                    </div>
+                  </>
+                )}
               </div>
             </motion.article>
           </motion.div>
