@@ -54,7 +54,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
 
-  // Returning buyer verification state (backed by Supabase via /api/verify-access)
+  // Returning buyer verification state (backed by Cloudflare D1 via /api/verify-access)
   const [buyerSession, setBuyerSession] = useState<BuyerAccessSession | null>(() => getSavedAccess());
   const [showToolbarVerify, setShowToolbarVerify] = useState<boolean>(false);
   const [showModalVerify, setShowModalVerify] = useState<boolean>(false);
@@ -518,15 +518,17 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={togglePlayback}
-                    className="inspector-play-float"
-                    aria-label={isPlaying ? COPY.showcase.pauseLabel : COPY.showcase.playLabel}
-                  >
-                    {isPlaying ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
-                    <span>{isPlaying ? COPY.showcase.pauseLabel : COPY.showcase.playLabel}</span>
-                  </button>
+                  {!activeSkill.videoSrc && (
+                    <button
+                      type="button"
+                      onClick={togglePlayback}
+                      className="inspector-play-float"
+                      aria-label={isPlaying ? COPY.showcase.pauseLabel : COPY.showcase.playLabel}
+                    >
+                      {isPlaying ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+                      <span>{isPlaying ? COPY.showcase.pauseLabel : COPY.showcase.playLabel}</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* 2. Notion Page Header */}
@@ -670,7 +672,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                       <div className="notion-gate-row">
                         <div className="notion-gate-copy">
                           <strong>المهارة دي هتتضاف لحسابك ببلاش أول ما تجهز</strong>
-                          <p>المتاح دلوقتي مهارتين بس: الستايل الإخباري والوايت مينيمال، تقدر تاخد واحدة أو الاتنين مع بعض.</p>
+                          <p>المتاح دلوقتي 3 مهارات جاهزة: الستايل الإخباري، الوايت مينيمال، والموشن كولاج — تقدر تاخد واحدة أو اتنين أو الـ 3 مع بعض.</p>
                         </div>
                         <div className="notion-gate-actions">
                           <button type="button" onClick={handlePayFromModal} className="btn-primary btn-sm">
@@ -716,7 +718,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                               <LockIcon size={14} />
                               <span>رابط تحميل {activeSkill.fileName}</span>
                             </span>
-                            <strong>ادفع مرة واحدة (مهارة بـ 250 · المهارتين بـ 400 ج.م) وافتح مهارات خطوة</strong>
+                            <strong>ادفع مرة واحدة (مهارة بـ 250 · مهارتين بـ 400 · الـ 3 بـ 500 ج.م) وافتح مهارات خطوة</strong>
                             <p>
                               الدفع بفودافون كاش أو إنستا باي على {SITE_CONFIG.paymentPhoneDisplay}، وبتستلم كود تفعيل يفتحلك التحميل فوراً على أي جهاز.
                             </p>

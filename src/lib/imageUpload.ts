@@ -9,7 +9,7 @@ const JPEG_QUALITY = 0.82;
 
 /**
  * Compresses a phone screenshot in-browser to a crisp JPEG (< 350KB typical)
- * so uploads to Vercel serverless functions are fast and always under payload limits.
+ * so uploads to Cloudflare Pages Functions are fast and lightweight.
  */
 export async function compressReceiptImage(file: File): Promise<CompressedReceipt> {
   if (!file.type.startsWith('image/')) {
@@ -57,7 +57,7 @@ export function buildBuyerCodeWhatsappUrl(phone: string, accessCode: string, buy
   const intl = digits.startsWith('0') ? `2${digits}` : digits.startsWith('20') ? digits : `20${digits}`;
   const greeting = buyerName ? `أهلاً يا ${buyerName}` : 'أهلاً بيك';
   const siteOrigin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://khatwa-skills.vercel.app';
+    typeof window !== 'undefined' ? window.location.origin : 'https://khatwa-skills.pages.dev';
   const msg = `${greeting}، تم تأكيد تحويلك وتفعيل باقة مهارات خطوة بنجاح.\n\nرقمك: ${phone}\nكود التفعيل: ${accessCode}\n\nافتح الموقع واضغط «دفعت قبل كده؟ فعّل بالكود» وهتلاقي كل المهارات مفتوحة للتحميل الفوري:\n${siteOrigin}/#skills`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
 }

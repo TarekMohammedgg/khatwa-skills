@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "khatwa-skills",
+  "compatibility_date": "2026-01-01",
+  "pages_build_output_dir": "dist",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "khatwa-skills-db",
+      "database_id": "c6f719ec-ffde-4536-8046-7fbdac545cb5"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "khatwa-skills-assets"
+    }
+  ]
+}

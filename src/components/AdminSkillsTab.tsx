@@ -206,7 +206,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       }
 
       if (!res.ok || !data.ok) {
-        setLoadError(data.error || 'تعذّر تحميل قائمة المهارات من Supabase.');
+        setLoadError(data.error || 'تعذّر تحميل قائمة المهارات من Cloudflare D1.');
         return;
       }
 
@@ -383,7 +383,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       let finalFileName = form.fileName.trim();
 
       if (selectedFile) {
-        setSaveStage('جاري رفع الملف لـ Supabase...');
+        setSaveStage('جاري رفع الملف لـ Cloudflare R2...');
         const signRes = await fetch('/api/admin-skills', {
           method: 'POST',
           headers: {
@@ -411,7 +411,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         };
 
         if (!signRes.ok || !signData.ok || !signData.uploadUrl || !signData.storagePath) {
-          setSaveError(signData.error || 'تعذّر تجهيز رابط رفع الملف في Supabase.');
+          setSaveError(signData.error || 'تعذّر تجهيز رابط رفع الملف في Cloudflare R2.');
           return;
         }
 
@@ -483,7 +483,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       };
 
       if (!saveRes.ok || !saveData.ok) {
-        setSaveError(saveData.error || 'تعذّر حفظ المهارة في Supabase.');
+        setSaveError(saveData.error || 'تعذّر حفظ المهارة في Cloudflare D1.');
         return;
       }
 
@@ -500,6 +500,36 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
     } finally {
       setSaveBusy(false);
       setSaveStage(null);
+    }
+  };
+
+  const handleAdminDownload = async (id: string) => {
+    setLoadError(null);
+    try {
+      const res = await fetch('/api/admin-skills', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action: 'sign_download', id }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        downloadUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.downloadUrl) {
+        setLoadError(data.error || 'تعذّر تحميل الملف من Cloudflare R2.');
+        return;
+      }
+      window.location.href = data.downloadUrl;
+    } catch {
+      setLoadError('حصل خطأ أثناء تجهيز رابط التحميل.');
     }
   };
 
@@ -539,7 +569,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       <div className="admin-panel-head admin-panel-head-row">
         <div>
           <h2>المهارات والملفات</h2>
-          <p>اسحب الملف هنا عشان ترفعه لـ Supabase وتحدد نوعه في ثواني، أو عدّل على المرفوع بالفعل.</p>
+          <p>اسحب الملف هنا عشان ترفعه لـ Cloudflare R2 وتتحفظ بياناته في D1 فوراً، أو عدّل على المرفوع بالفعل.</p>
         </div>
 
         {!editorOpen && (
@@ -878,7 +908,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
 
       {/* Existing Skills / Prompts List */}
       {loading ? (
-        <p className="admin-empty-copy">جاري تحميل المكتبة من Supabase...</p>
+        <p className="admin-empty-copy">جاري تحميل المكتبة من Cloudflare D1...</p>
       ) : filteredItems.length === 0 ? (
         <p className="admin-empty-copy">مفيش عناصر مطابقة حالياً — اسحب أي ملف فوق عشان تضيفه فوراً.</p>
       ) : (
@@ -909,12 +939,21 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                     <span className={hasUploadedFile ? 'admin-file-uploaded' : 'admin-file-missing'}>
                       <DownloadFileIcon size={13} />
                       <code dir="ltr">{item.file_name}</code>
-                      {hasUploadedFile ? ' (مرفوع)' : ' (بدون ملف)'}
+                      {hasUploadedFile ? ' (مرفوع على R2)' : ' (بدون ملف)'}
                     </span>
                   </div>
                 </div>
 
                 <div className="admin-list-actions">
+                  {hasUploadedFile && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAdminDownload(item.id)}
+                      className="btn-secondary btn-sm"
+                    >
+                      تحميل
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => openEditEditor(item, idx + 1)}

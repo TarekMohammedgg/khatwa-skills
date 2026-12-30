@@ -55,11 +55,20 @@ export const App: React.FC = () => {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { ok?: boolean; skills?: SkillItem[] } | null) => {
         if (active && data?.ok && Array.isArray(data.skills) && data.skills.length > 0) {
-          const allowedIds = new Set(SKILLS_CATALOG.map((s) => s.id));
-          const apiSkills = data.skills.filter((s) => allowedIds.has(s.id));
-          const apiIds = new Set(apiSkills.map((s) => s.id));
-          const pinned = SKILLS_CATALOG.filter((s) => !apiIds.has(s.id));
-          setSkills([...pinned, ...apiSkills]);
+          const catalogById = new Map(SKILLS_CATALOG.map((s) => [s.id, s]));
+          const apiSkills = data.skills.map((s) => {
+            const local = catalogById.get(s.id);
+            return {
+              ...s,
+              videoSrc: s.videoSrc || local?.videoSrc,
+              videoPoster: s.videoPoster || local?.videoPoster,
+              sortOrder: s.sortOrder ?? local?.sortOrder ?? 99,
+            };
+          });
+          const merged = apiSkills.sort(
+            (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)
+          );
+          setSkills(merged);
         }
       })
       .catch(() => {
@@ -121,8 +130,8 @@ export const App: React.FC = () => {
         <div className="offer-banner" role="region" aria-label="عرض الباقة">
           <div className="container offer-banner-inner">
             <p className="offer-banner-text">
-              <strong>عرض المهارتين:</strong> الاتنين مع بعض بـ400 بدل 500 ج.م — وفّر
-              100 جنيه، أو خد واحدة بـ250.
+              <strong>عرض الـ 3 مهارات:</strong> الـ 3 مع بعض بـ500 بدل 750 ج.م — وفّر
+              250 جنيه، أو مهارتين بـ400، أو واحدة بـ250.
             </p>
             <a href="#offer" className="offer-banner-cta">
               <span>اطلب دلوقتي</span>
@@ -199,7 +208,7 @@ export const App: React.FC = () => {
 
                 <div className="hero-cta-row">
                   <a href="#offer" className="btn-primary hero-primary-btn">
-                    <span>خد المهارتين بـ400 بدل 500</span>
+                    <span>خد الـ 3 مهارات بـ500 بدل 750</span>
                     <ArrowIcon size={17} />
                   </a>
                   <a
@@ -230,24 +239,24 @@ export const App: React.FC = () => {
                 </div>
 
                 {/* Big offer panel: the deal, impossible to miss */}
-                <div className="hero-offer-panel" role="region" aria-label="عرض المهارتين">
-                  <span className="hero-offer-badge">عرض المهارتين الجاهزتين</span>
+                <div className="hero-offer-panel" role="region" aria-label="عرض الـ 3 مهارات">
+                  <span className="hero-offer-badge">عرض الـ 3 مهارات الجاهزة</span>
                   <h2 className="hero-offer-title">
-                    ستايل إخباري يشد العين، ووايت مينيمال يليق على أي براند —
-                    الاتنين في إيدك من أول تحويل
+                    ستايل إخباري يشد العين، وايت مينيمال نضيف، وموشن كولاج سينمائي —
+                    الـ 3 في إيدك من أول تحويل
                   </h2>
                   <div className="hero-offer-price-row">
                     <span className="hero-offer-price">
-                      400<small> ج.م</small>
+                      500<small> ج.م</small>
                     </span>
-                    <span className="hero-offer-was">بدل 500 ج.م</span>
-                    <span className="hero-offer-save">وفّر 100 جنيه</span>
+                    <span className="hero-offer-was">بدل 750 ج.م</span>
+                    <span className="hero-offer-save">وفّر 250 جنيه</span>
                   </div>
                   <p className="hero-offer-single">
-                    وعايز واحدة بس؟ خد أي مهارة بـ250 ج.م — دفع مرة واحدة، من غير اشتراك شهري.
+                    وعايز واحدة أو اتنين؟ مهارة بـ250 ج.م · مهارتين بـ400 ج.م — دفع مرة واحدة، من غير اشتراك شهري.
                   </p>
                   <a href="#offer" className="hero-offer-cta">
-                    <span>اطلب المهارتين دلوقتي</span>
+                    <span>اطلب الـ 3 مهارات دلوقتي</span>
                     <ArrowIcon size={17} />
                   </a>
                   <ul className="hero-offer-trust">
@@ -261,7 +270,7 @@ export const App: React.FC = () => {
                     </li>
                     <li>
                       <CheckIcon size={15} />
-                      <span>الفيديوهات اللي تحت شغل المهارتين الحقيقي، شوفها قبل ما تدفع</span>
+                      <span>الفيديوهات اللي تحت شغل المهارات الحقيقي، شوفها قبل ما تدفع</span>
                     </li>
                   </ul>
                 </div>
@@ -309,10 +318,10 @@ export const App: React.FC = () => {
                   <div className="bento-metric-top">
                     <span className="bento-metric-label">مرة واحدة مدى الحياة</span>
                     <div className="bento-metric-figure">
-                      <span>400</span>
+                      <span>500</span>
                       <small>ج.م</small>
                     </div>
-                    <span className="bento-metric-compare">المهارتين مع بعض بدل 500 ج.م · مهارة واحدة بـ 250 · بدون اشتراك شهري</span>
+                    <span className="bento-metric-compare">الـ 3 مهارات مع بعض بدل 750 ج.م · مهارتين بـ 400 · مهارة بـ 250 · بدون اشتراك شهري</span>
                   </div>
                   <p className="bento-metric-foot">{COPY.why.bottomNote}</p>
                 </li>
@@ -320,8 +329,8 @@ export const App: React.FC = () => {
                 {/* Cell 3 (5 cols — Tinted Porcelain): Growing Skill Manifest */}
                 <li className="bento-cell bento-narrow bento-tint">
                   <div className="bento-cell-head">
-                    <h3>باقة بتكبر مع الوقت ببلاش</h3>
-                    <p>أي مهارة جديدة بنجهّزها ونرفعها بتنزلك في تحديثات الباقة من غير ما تدفع تاني.</p>
+                    <h3>تحديثات المهارات اللي بتشتريها ببلاش</h3>
+                    <p>أي تحسين أو تحديث ينزل على المهارات اللي اشتريتها بيوصلك مجاناً من غير ما تدفع تاني.</p>
                   </div>
                   <div className="manifest-list">
                     {skills.slice(0, 4).map((skill) => (

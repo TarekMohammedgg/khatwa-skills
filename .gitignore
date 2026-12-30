@@ -29,3 +29,11 @@ supabase/.temp/
 .env
 .env.*
 
+# Build-time decoded media (tracked as *.b64 in git)
+public/videos/*.mp4
+public/videos/*.jpg
+
+# Cloudflare Wrangler & Vercel redirect output
+.wrangler/
+vercel-redirect/
+

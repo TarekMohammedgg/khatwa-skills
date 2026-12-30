@@ -1,0 +1,194 @@
+-- ============================================================================
+-- Khatwa Skills — Cloudflare D1 (SQLite) Schema & Initial 3 Skills Seed
+-- Database: khatwa-skills-db
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS buyers (
+  id TEXT PRIMARY KEY,
+  phone TEXT NOT NULL,
+  access_code TEXT NOT NULL UNIQUE,
+  full_name TEXT,
+  plan TEXT NOT NULL DEFAULT 'full-pack',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  last_verified_at TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS buyers_active_phone_uidx
+  ON buyers (phone)
+  WHERE status = 'active';
+
+CREATE INDEX IF NOT EXISTS buyers_phone_code_idx
+  ON buyers (phone, access_code)
+  WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS payment_requests (
+  id TEXT PRIMARY KEY,
+  buyer_name TEXT,
+  phone TEXT NOT NULL,
+  payment_method TEXT NOT NULL DEFAULT 'vodafone_cash'
+    CHECK (payment_method IN ('vodafone_cash', 'instapay')),
+  amount_egp INTEGER NOT NULL DEFAULT 250,
+  receipt_path TEXT,
+  transfer_ref TEXT,
+  source TEXT NOT NULL DEFAULT 'whatsapp'
+    CHECK (source IN ('whatsapp', 'website')),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected')),
+  buyer_id TEXT REFERENCES buyers(id) ON DELETE SET NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  reviewed_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS payment_requests_status_idx
+  ON payment_requests (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS payment_requests_phone_idx
+  ON payment_requests (phone);
+
+CREATE TABLE IF NOT EXISTS skills (
+  id TEXT PRIMARY KEY,
+  item_type TEXT NOT NULL DEFAULT 'skill'
+    CHECK (item_type IN ('skill', 'prompt', 'workflow', 'visual-kit', 'template')),
+  demo_variant TEXT NOT NULL DEFAULT 'motion-reel',
+  status TEXT NOT NULL DEFAULT 'available'
+    CHECK (status IN ('available', 'coming-soon')),
+  category TEXT NOT NULL DEFAULT 'motion',
+  category_label TEXT NOT NULL DEFAULT 'موشن وإعلانات',
+  file_name TEXT NOT NULL UNIQUE,
+  storage_path TEXT,
+  command TEXT NOT NULL DEFAULT '/khatwa',
+  version TEXT NOT NULL DEFAULT 'v1.0',
+  title TEXT NOT NULL,
+  short_title TEXT NOT NULL DEFAULT '',
+  one_liner TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  deliverable TEXT NOT NULL DEFAULT 'ملف جاهز للتحميل الفوري',
+  demo_tagline TEXT NOT NULL DEFAULT '',
+  demo_steps TEXT NOT NULL DEFAULT '["ارفع الملف","اكتب فكرتك","استلم النتيجة"]',
+  example_prompt TEXT NOT NULL DEFAULT '',
+  highlights TEXT NOT NULL DEFAULT '[]',
+  package_files TEXT NOT NULL DEFAULT '[]',
+  skill_md_preview TEXT NOT NULL DEFAULT '[]',
+  video_src TEXT,
+  video_poster TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 100,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS download_logs (
+  id TEXT PRIMARY KEY,
+  buyer_id TEXT NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL,
+  downloaded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS download_logs_buyer_idx
+  ON download_logs (buyer_id, downloaded_at DESC);
+
+-- Seed the 3 ready skills matching src/config/skills.ts
+INSERT INTO skills (
+  id, item_type, demo_variant, status, category, category_label,
+  file_name, storage_path, command, version, title, short_title,
+  one_liner, summary, deliverable, demo_tagline, demo_steps,
+  example_prompt, highlights, package_files, skill_md_preview,
+  video_src, video_poster, sort_order
+) VALUES
+(
+  'akhbari-style',
+  'skill',
+  'motion-reel',
+  'available',
+  'motion',
+  'موشن وإعلانات',
+  'akhbari-style.skill',
+  NULL,
+  '/akhbari-style',
+  'v1.0',
+  'مهارة الستايل الإخباري (الدحيح)',
+  'الستايل الإخباري',
+  'بتحوّل الفويس أو الفيديو والسكريبت لفيديو خبري بكولاج ورقي وهايلايت ودواير مرسومة، من غير After Effects.',
+  'ابعت الفيديو أو الفويس أوفر والسكريبت مكتوب، والمهارة بتسألك عن الهدف واللون واللوجو والمقاس، وبعدين تبني مشاهد كولاج ورقي: عناوين على قصاصات، هايلايت أصفر، دواير حمرا مرسومة بالإيد، وخرايط وصور بتظهر مع صوتك كلمة كلمة. النتيجة فيديو ريلز 9:16 جاهز للنشر، زي الفيديو اللي شايفه هنا بالظبط.',
+  'ملف المهارة كامل (SKILL.md + سكريبتات الرندر + الخط العربي)',
+  'فيديو خبري كامل من فويس وسكريبت، من غير برنامج مونتاج',
+  '["ابعت الفويس والسكريبت","وافق على خطة المشاهد","استلم الريل جاهز"]',
+  'عندي فويس أوفر 20 ثانية وسكريبت إعلان لبراندي، اعمله بالستايل الإخباري بهايلايت أصفر.',
+  '["مدخلاتك: فيديو أو فويس + سكريبت مكتوب + صورك أو لوجوك لو عندك","كولاج ورقي وهايلايت ودواير مرسومة بتتحرك مع الصوت","مقاس ريلز 9:16 افتراضيًا، واللون الأساسي قابل للتغيير","من غير After Effects ومن غير برنامج مونتاج — كتابة وتنفيذ بالكود"]',
+  '["SKILL.md","scripts/render.py","scripts/cut_sheet.py","references/plan.md"]',
+  '["name: akhbari-style","الاستايل الاخباري — news collage video, code only","1. اسأل عن الفيديو/الفويس والسكريبت والهدف واللون في رسالة واحدة","2. مشهد لكل جملة، عناصر بتظهر مع الصوت","3. عناوين قصيرة على قصاصات ورق وهايلايت على الكلمة المهمة"]',
+  '/videos/akhbari-style-demo.mp4',
+  '/videos/akhbari-style-poster.jpg',
+  10
+),
+(
+  'white-minimal-style',
+  'skill',
+  'motion-reel',
+  'available',
+  'motion',
+  'موشن وإعلانات',
+  'white-minimal-style.skill',
+  NULL,
+  '/white-minimal-style',
+  'v1.0',
+  'مهارة الوايت مينيمال (White Minimal)',
+  'الوايت مينيمال',
+  'مونتاج أبيض نضيف لفيديوك المتحدث: موشن فيه عمق ودواير ملونة وعناصر حقيقية وترجمة عربي.',
+  'ابعت فيديوك المتصور، والمهارة بتسألك سؤال سؤال: لقطاتك وبينها موشن ولا موشن كله؟ ترجمة عربي بس ولا عربي وإنجليزي؟ وإيه اللون الأساسي؟ وبعدين تبني مشاهد بيضاء فيها عمق، دايرة ملونة ورا كل عنصر حقيقي، والكلمة المهمة بنفس اللون، وترجمة نضيفة فوق راسك في لقطاتك. النتيجة ريلز 9:16 جاهز، زي الفيديو اللي شايفه هنا.',
+  'ملف المهارة كامل (SKILL.md + سكريبتات الرندر + الخط العربي)',
+  'فيديوك المتحدث بمونتاج أبيض نضيف وعناصر بتشرح كلامك',
+  '["ابعت الفيديو المتصور","جاوب على أسئلة الستايل","استلم الريل جاهز"]',
+  'ده فيديو متحدث 30 ثانية، اعمله وايت مينيمال بلون برتقالي وترجمة عربي بس.',
+  '["مدخلاتك: فيديو متحدث متصور، والباقي أسئلة بسيطة واحد ورا التاني","وضعين: لقطاتك وبينها موشن، أو موشن كامل من غير لقطات","ترجمة عربي أو عربي وإنجليزي، ولون أساسي من اختيارك","عناصر حقيقية ملونة ودايرة ورا كل عنصر، وكل مشهد شكله مختلف"]',
+  '["SKILL.md","scripts/render.py","scripts/words.py","fonts/"]',
+  '["name: white-minimal-style","مونتاج white minimal لفيديو متحدث تسويقي، ريلز 9:16","1. اسأل سؤال واحد في المرة: الشكل، الترجمة، اللون","2. عنصرين في المشهد ودايرة ملونة ورا كل عنصر","3. ترجمة بيضاء نضيفة والكلمة المهمة بلونك"]',
+  '/videos/white-minimal-demo.mp4',
+  '/videos/white-minimal-poster.jpg',
+  20
+),
+(
+  'motion-collage-style',
+  'skill',
+  'motion-reel',
+  'available',
+  'motion',
+  'موشن وإعلانات',
+  'motion-collage-style.skill',
+  'skills/motion-collage-style.skill',
+  '/motion-collage-style',
+  'v1.0',
+  'مهارة الموشن كولاج (Motion Collage)',
+  'الموشن كولاج',
+  'بتحوّل الفويس أوفر والسكريبت لريلز موشن كولاج سينمائي بطبقات مستقلة، كاميرا 3D، ومؤثرات صوتية — من غير After Effects.',
+  'ابعت الفويس أوفر والسكريبت، والمهارة بتشتغل معاك خطوة بخطوة: تفريغ صوتي بكلمة كلمة، خطة مشاهد بطبقات مستقلة (خلفية + عناصر + كولاج + نص)، انتقالات مختلفة بين كل مشهد والتاني، ألوان وخط عربي متظبطين، ومؤثرات صوتية راكبة على الحركة. النتيجة ريل 9:16 سينمائي جاهز للنشر على 60 فريم، زي الفيديو اللي شايفه هنا بالظبط.',
+  'ملف المهارة كامل (SKILL.md + محرك الرندر GPU وCPU + 8 مؤثرات صوتية + الخط العربي + القوالب)',
+  'ريل موشن كولاج سينمائي بطبقات مستقلة ومؤثرات صوتية، من غير After Effects',
+  '["ابعت الفويس والسكريبت","وافق على خطة المشاهد","استلم الريل جاهز"]',
+  'عندي فويس أوفر 30 ثانية وسكريبت ريل، اعمله بموشن كولاج سينمائي بطبقات مستقلة ومؤثرات صوتية.',
+  '["مدخلاتك: فويس أوفر أو فيديو + سكريبت مكتوب (واختياري: لوجو أو صور براندك)","طبقات مستقلة في كل مشهد (خلفية + كولاج + عناصر + نص) بحركة ناعمة وعمق 3D","انتقالات متنوعة بين المشاهد + 8 مؤثرات صوتية جاهزة بتتركب مع الحركة تلقائيًا","شغالة على كارت شاشة (GPU) أو بدون كارت شاشة (CPU) ومن غير After Effects"]',
+  '["SKILL.md","templates/engine.py","templates/engine_cpu.py","assets/sfx/","assets/fonts/"]',
+  '["name: motion-collage-style","موشن كولاج سينمائي — editorial collage reels, GPU + CPU","1. فرّغ الصوت بالتوقيتات واسأل عن الستايل والألوان","2. ابني كل مشهد بطبقات مستقلة وانتقال مختلف عن اللي قبله","3. ركّب المؤثرات الصوتية وافحص النتيجة قبل التسليم"]',
+  '/videos/motion-collage-style-demo.mp4',
+  '/videos/motion-collage-style-poster.jpg',
+  30
+)
+ON CONFLICT(id) DO UPDATE SET
+  title = excluded.title,
+  short_title = excluded.short_title,
+  one_liner = excluded.one_liner,
+  summary = excluded.summary,
+  deliverable = excluded.deliverable,
+  demo_tagline = excluded.demo_tagline,
+  demo_steps = excluded.demo_steps,
+  example_prompt = excluded.example_prompt,
+  highlights = excluded.highlights,
+  package_files = excluded.package_files,
+  skill_md_preview = excluded.skill_md_preview,
+  video_src = excluded.video_src,
+  video_poster = excluded.video_poster,
+  sort_order = excluded.sort_order,
+  storage_path = COALESCE(skills.storage_path, excluded.storage_path),
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');

@@ -27,7 +27,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [transferRef, setTransferRef] = useState('');
-  const [bundleAmount, setBundleAmount] = useState(400);
+  const [bundleAmount, setBundleAmount] = useState(500);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [receiptMime, setReceiptMime] = useState<string | null>(null);
   const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
@@ -120,12 +120,12 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
           <div className="checkout-summary">
             <div className="checkout-price-block">
               <div className="checkout-price-line">
-                <span className="checkout-price-now">400</span>
+                <span className="checkout-price-now">500</span>
                 <span className="checkout-price-currency">ج.م</span>
-                <span className="checkout-price-was">المهارتين مع بعض بدل 500 ج.م</span>
+                <span className="checkout-price-was">الـ 3 مهارات مع بعض بدل 750 ج.م</span>
               </div>
               <p className="checkout-price-meta">
-                مهارة واحدة بـ 250 ج.م · المهارتين مع بعض بـ 400 ج.م (توفير 100) · دفع مرة واحدة · بدون اشتراك شهري
+                مهارة بـ 250 ج.م · مهارتين بـ 400 ج.م · الـ 3 مهارات بـ 500 ج.م (توفير 250) · دفع مرة واحدة · بدون اشتراك شهري
               </p>
             </div>
 
@@ -341,6 +341,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
                             >
                               <option value={250}>مهارة واحدة — 250 ج.م</option>
                               <option value={400}>مهارتين — 400 ج.م</option>
+                              <option value={500}>الـ 3 مهارات مع بعض — 500 ج.م (وفّر 250)</option>
                             </select>
 
                             <input

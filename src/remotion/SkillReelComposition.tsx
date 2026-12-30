@@ -353,7 +353,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                     }}
                   >
                     <span style={{ fontSize: 16, color: '#ff9b9b', fontWeight: 700 }}>فودافون كاش</span>
-                    <span style={{ fontSize: 24, fontWeight: 700 }}>250 / 400 ج.م</span>
+                    <span style={{ fontSize: 24, fontWeight: 700 }}>250 / 400 / 500 ج.م</span>
                   </div>
                   <div
                     style={{
@@ -368,7 +368,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                     }}
                   >
                     <span style={{ fontSize: 16, color: '#d8b4fe', fontWeight: 700 }}>إنستا باي</span>
-                    <span style={{ fontSize: 24, fontWeight: 700 }}>250 / 400 ج.م</span>
+                    <span style={{ fontSize: 24, fontWeight: 700 }}>250 / 400 / 500 ج.م</span>
                   </div>
                 </div>
               </div>

@@ -466,6 +466,22 @@ export const AdminPage: React.FC = () => {
           </div>
 
           <div className="admin-header-actions">
+            <a
+              href="https://dash.cloudflare.com/eb7949b8d69d73585a58085dc587c3d9/workers/d1/databases/c6f719ec-ffde-4536-8046-7fbdac545cb5"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary btn-sm"
+            >
+              قاعدة البيانات D1
+            </a>
+            <a
+              href="https://dash.cloudflare.com/eb7949b8d69d73585a58085dc587c3d9/r2/default/buckets/khatwa-skills-assets"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary btn-sm"
+            >
+              ملفات R2
+            </a>
             <button type="button" onClick={handleLogout} className="btn-secondary btn-sm">
               خروج
             </button>
@@ -595,7 +611,7 @@ export const AdminPage: React.FC = () => {
           <section className="admin-panel">
             <div className="admin-panel-head">
               <h2>رفع معاملة جديدة وتوليد كود فوري</h2>
-              <p>اكتب اسم العميل ورقمه وارفع سكرين التحويل (اختياري) — الكود بيتولّد أوتوماتيك في Supabase.</p>
+              <p>اكتب اسم العميل ورقمه وارفع سكرين التحويل (اختياري) — الكود بيتولّد أوتوماتيك ويتحفظ في Cloudflare D1.</p>
             </div>
 
             <form onSubmit={handleCreateTransaction} className="admin-tx-form">

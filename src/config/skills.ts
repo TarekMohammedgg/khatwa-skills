@@ -62,7 +62,7 @@ export function getCategoryLabel(category: SkillCategory | string | undefined): 
 }
 
 /**
- * Fallback static catalog used before /api/skills hydrates from Supabase ("khatwa tools").
+ * Fallback static catalog used before /api/skills hydrates from Cloudflare D1.
  */
 export const SKILLS_CATALOG: SkillItem[] = [
   {
@@ -140,5 +140,52 @@ export const SKILLS_CATALOG: SkillItem[] = [
     sortOrder: 2,
     videoSrc: '/videos/white-minimal-demo.mp4',
     videoPoster: '/videos/white-minimal-poster.jpg',
+  },
+  {
+    id: 'motion-collage-style',
+    itemType: 'skill',
+    demoVariant: 'motion-reel',
+    status: 'available',
+    category: 'motion',
+    categoryLabel: 'موشن وإعلانات',
+    fileName: 'motion-collage-style.skill',
+    command: '/motion-collage-style',
+    version: 'v1.0',
+    bundleSummary: 'SKILL.md · محرك رندر GPU/CPU · 8 مؤثرات · خط عربي',
+    title: 'مهارة الموشن كولاج (Motion Collage)',
+    shortTitle: 'الموشن كولاج',
+    oneLiner:
+      'بتحوّل الفويس أوفر والسكريبت لريلز موشن كولاج سينمائي بطبقات مستقلة، كاميرا 3D، ومؤثرات صوتية — من غير After Effects.',
+    summary:
+      'ابعت الفويس أوفر والسكريبت، والمهارة بتشتغل معاك خطوة بخطوة: تفريغ صوتي بكلمة كلمة، خطة مشاهد بطبقات مستقلة (خلفية + عناصر + كولاج + نص)، انتقالات مختلفة بين كل مشهد والتاني، ألوان وخط عربي متظبطين، ومؤثرات صوتية راكبة على الحركة. النتيجة ريل 9:16 سينمائي جاهز للنشر على 60 فريم، زي الفيديو اللي شايفه هنا بالظبط.',
+    deliverable:
+      'ملف المهارة كامل (SKILL.md + محرك الرندر GPU وCPU + 8 مؤثرات صوتية + الخط العربي + القوالب)',
+    highlights: [
+      'مدخلاتك: فويس أوفر أو فيديو + سكريبت مكتوب (واختياري: لوجو أو صور براندك)',
+      'طبقات مستقلة في كل مشهد (خلفية + كولاج + عناصر + نص) بحركة ناعمة وعمق 3D',
+      'انتقالات متنوعة بين المشاهد + 8 مؤثرات صوتية جاهزة بتتركب مع الحركة تلقائيًا',
+      'شغالة على كارت شاشة (GPU) أو بدون كارت شاشة (CPU) ومن غير After Effects',
+    ],
+    demoTagline: 'ريل موشن كولاج سينمائي بطبقات مستقلة ومؤثرات صوتية، من غير After Effects',
+    demoSteps: ['ابعت الفويس والسكريبت', 'وافق على خطة المشاهد', 'استلم الريل جاهز'],
+    examplePrompt:
+      'عندي فويس أوفر 30 ثانية وسكريبت ريل، اعمله بموشن كولاج سينمائي بطبقات مستقلة ومؤثرات صوتية.',
+    packageFiles: [
+      'SKILL.md',
+      'templates/engine.py',
+      'templates/engine_cpu.py',
+      'assets/sfx/',
+      'assets/fonts/',
+    ],
+    skillMdPreview: [
+      'name: motion-collage-style',
+      'موشن كولاج سينمائي — editorial collage reels, GPU + CPU',
+      '1. فرّغ الصوت بالتوقيتات واسأل عن الستايل والألوان',
+      '2. ابني كل مشهد بطبقات مستقلة وانتقال مختلف عن اللي قبله',
+      '3. ركّب المؤثرات الصوتية وافحص النتيجة قبل التسليم',
+    ],
+    sortOrder: 3,
+    videoSrc: '/videos/motion-collage-style-demo.mp4',
+    videoPoster: '/videos/motion-collage-style-poster.jpg',
   },
 ];
