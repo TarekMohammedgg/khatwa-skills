@@ -8,7 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          remotion: ['remotion', '@remotion/player'],
+          vendor: ['react', 'react-dom'],
           motion: ['motion'],
         },
       },

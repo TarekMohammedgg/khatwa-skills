@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { COPY } from '../config/copy';
 import { SITE_CONFIG } from '../config/site';
@@ -18,7 +18,7 @@ interface OfferPaymentSectionProps {
   onCopyPhone: () => void;
 }
 
-export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
+export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(({
   copied,
   onCopyPhone,
 }) => {
@@ -122,10 +122,11 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
               <div className="checkout-price-line">
                 <span className="checkout-price-now">500</span>
                 <span className="checkout-price-currency">ج.م</span>
-                <span className="checkout-price-was">الـ 3 مهارات مع بعض بدل 750 ج.م</span>
+                <span className="checkout-price-was">750 ج.م</span>
+                <span className="checkout-price-save">وفّر 250 ج.م</span>
               </div>
               <p className="checkout-price-meta">
-                مهارة بـ 250 ج.م · مهارتين بـ 400 ج.م · الـ 3 مهارات بـ 500 ج.م (توفير 250) · دفع مرة واحدة · بدون اشتراك شهري
+                مهارة بـ 250 ج.م · مهارتين بـ 400 ج.م · الـ 3 مهارات بـ 500 ج.م · دفع مرة واحدة · بدون اشتراك شهري
               </p>
             </div>
 
@@ -392,4 +393,6 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = ({
       </div>
     </section>
   );
-};
+});
+
+OfferPaymentSection.displayName = 'OfferPaymentSection';

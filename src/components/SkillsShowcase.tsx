@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
+import type { PlayerRef } from '@remotion/player';
 import {
   getSkillTypeLabel,
   SKILL_CATEGORIES,
@@ -10,7 +10,6 @@ import {
 } from '../config/skills';
 import { COPY } from '../config/copy';
 import { SITE_CONFIG } from '../config/site';
-import { SkillReelComposition } from '../remotion/SkillReelComposition';
 import {
   clearAccess,
   getSavedAccess,
@@ -32,25 +31,27 @@ import {
   WhatsAppIcon,
 } from './Icons';
 
+const LazyRemotionThumbnail = lazy(() =>
+  import('./SkillRemotionFallback').then((m) => ({ default: m.SkillRemotionThumbnail }))
+);
+const LazyRemotionPlayer = lazy(() =>
+  import('./SkillRemotionFallback').then((m) => ({ default: m.SkillRemotionPlayer }))
+);
+
 interface SkillsShowcaseProps {
   skills?: SkillItem[];
   onSelectOffer: () => void;
 }
 
-const THUMBNAIL_FRAME_BY_VARIANT: Record<SkillItem['demoVariant'], number> = {
-  'motion-reel': 62,
-  'landing-craft': 68,
-  'brand-system': 64,
-  'ad-storyboard': 58,
-};
-
-export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
+export const SkillsShowcase: React.FC<SkillsShowcaseProps> = memo(({
   skills = SKILLS_CATALOG,
   onSelectOffer,
 }) => {
   const [activeCategory, setActiveCategory] = useState<'all' | SkillCategory>('all');
   const [query, setQuery] = useState<string>('');
   const [openSkillId, setOpenSkillId] = useState<string | null>(null);
+  const [mediaHydrated, setMediaHydrated] = useState<boolean>(false);
+  const [autoPlayMedia, setAutoPlayMedia] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
 
@@ -102,6 +103,11 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    // Let the sheet slide/fade open cleanly before initializing video decoding
+    const hydrateTimer = window.setTimeout(() => {
+      setMediaHydrated(true);
+    }, 200);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpenSkillId(null);
@@ -109,12 +115,15 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      window.clearTimeout(hydrateTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [activeSkill]);
 
   const handleOpenSkill = (skill: SkillItem) => {
+    setMediaHydrated(false);
+    setAutoPlayMedia(false);
     setOpenSkillId(skill.id);
     setIsPlaying(true);
     setCopiedPrompt(false);
@@ -125,6 +134,8 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
 
   const handleCloseModal = () => {
     setOpenSkillId(null);
+    setMediaHydrated(false);
+    setAutoPlayMedia(false);
     setVerifyError(null);
     setDownloadError(null);
   };
@@ -214,7 +225,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
               <h2>مكتبة مهارات خطوة</h2>
               <p>
                 اختار أي مهارة واضغط عليها تفتحلك صفحتها كاملة بالفيديو وطريقة الاستخدام وملف الـ{' '}
-                <code className="inline-code">SKILL.md</code>.
+                <code className="inline-code">SKILL.md</code>
               </p>
             </div>
 
@@ -367,37 +378,29 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                 onClick={() => handleOpenSkill(skill)}
                 className="skill-grid-card"
               >
-                {/* Clean Frozen Animation Frame Thumbnail */}
+                {/* Clean Frozen Poster Thumbnail (zero background video decoder overhead) */}
                 <div className="skill-card-thumb" dir="ltr">
-                  {skill.videoSrc ? (
+                  {skill.videoPoster ? (
+                    <img
+                      src={skill.videoPoster}
+                      alt={skill.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="skill-card-video"
+                    />
+                  ) : skill.videoSrc ? (
                     <video
                       src={skill.videoSrc}
-                      poster={skill.videoPoster}
                       muted
                       loop
                       playsInline
                       preload="metadata"
                       className="skill-card-video"
-                      onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})}
-                      onMouseLeave={(e) => e.currentTarget.pause()}
                     />
                   ) : (
-                  <Thumbnail
-                    component={SkillReelComposition}
-                    inputProps={{
-                      variant: skill.demoVariant,
-                      title: skill.title,
-                      tagline: skill.demoTagline,
-                      fileName: skill.fileName,
-                      steps: skill.demoSteps,
-                    }}
-                    compositionWidth={1280}
-                    compositionHeight={720}
-                    frameToDisplay={THUMBNAIL_FRAME_BY_VARIANT[skill.demoVariant] ?? 62}
-                    durationInFrames={180}
-                    fps={30}
-                    style={{ width: '100%', height: '100%', display: 'block' }}
-                  />
+                    <Suspense fallback={<div className="skill-card-video" />}>
+                      <LazyRemotionThumbnail skill={skill} />
+                    </Suspense>
                   )}
 
                   <span className="skill-card-play-cue" aria-hidden="true">
@@ -445,7 +448,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
             onClick={(e) => {
               if (e.target === e.currentTarget) handleCloseModal();
             }}
@@ -455,10 +458,10 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
               aria-modal="true"
               aria-labelledby="notion-skill-title"
               className="notion-modal"
-              initial={{ opacity: 0, y: 18, scale: 0.975 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              transition={{ duration: 0.19, ease: [0.22, 1, 0.36, 1] }}
             >
               {/* Notion Minimal Top Utility Bar */}
               <div className="notion-topbar-wrap">
@@ -498,38 +501,44 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                   >
                     {activeSkill.videoSrc ? (
                       <div className="reel-player-shell">
-                        <video
-                          key={activeSkill.id}
-                          src={activeSkill.videoSrc}
-                          poster={activeSkill.videoPoster}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="reel-player-video"
-                        />
+                        {mediaHydrated || !activeSkill.videoPoster ? (
+                          <video
+                            key={activeSkill.id}
+                            src={activeSkill.videoSrc}
+                            poster={activeSkill.videoPoster}
+                            controls
+                            autoPlay={autoPlayMedia}
+                            playsInline
+                            preload="metadata"
+                            className="reel-player-video"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="reel-poster-placeholder"
+                            aria-label="تشغيل الفيديو"
+                            onClick={() => {
+                              setAutoPlayMedia(true);
+                              setMediaHydrated(true);
+                            }}
+                          >
+                            <img
+                              src={activeSkill.videoPoster}
+                              alt={activeSkill.title}
+                              className="reel-player-video"
+                            />
+                            <span className="reel-poster-play" aria-hidden="true">
+                              <PlayIcon size={22} />
+                            </span>
+                          </button>
+                        )}
                       </div>
+                    ) : mediaHydrated ? (
+                      <Suspense fallback={<div className="reel-player-video" />}>
+                        <LazyRemotionPlayer skill={activeSkill} playerRef={playerRef} />
+                      </Suspense>
                     ) : (
-                    <Player
-                      key={activeSkill.id}
-                      ref={playerRef}
-                      component={SkillReelComposition}
-                      inputProps={{
-                        variant: activeSkill.demoVariant,
-                        title: activeSkill.title,
-                        tagline: activeSkill.demoTagline,
-                        fileName: activeSkill.fileName,
-                        steps: activeSkill.demoSteps,
-                      }}
-                      durationInFrames={180}
-                      fps={30}
-                      compositionWidth={1280}
-                      compositionHeight={720}
-                      style={{ width: '100%', height: '100%' }}
-                      autoPlay
-                      loop
-                      controls={false}
-                      acknowledgeRemotionLicense
-                    />
+                      <div className="reel-player-video" />
                     )}
                   </div>
 
@@ -886,4 +895,6 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
       </AnimatePresence>
     </section>
   );
-};
+});
+
+SkillsShowcase.displayName = 'SkillsShowcase';

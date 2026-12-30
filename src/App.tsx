@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, memo, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { COPY } from './config/copy';
 import { SITE_CONFIG } from './config/site';
@@ -29,24 +29,46 @@ const AI_TOOLS = [
   { name: 'Cursor', note: 'Rules & IDE', Icon: CursorIcon },
 ];
 
+const HeroRotatingWord: React.FC = memo(() => {
+  const [wordIndex, setWordIndex] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % COPY.hero.rotatingWords.length);
+    }, 2600);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const rotatingWord = COPY.hero.rotatingWords[wordIndex];
+
+  return (
+    <span className="hero-rotating-slot">
+      <AnimatePresence mode="wait">
+        <motion.span
+          key={rotatingWord}
+          className="hero-rotating-word"
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -10, opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {rotatingWord}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+});
+HeroRotatingWord.displayName = 'HeroRotatingWord';
+
 export const App: React.FC = () => {
   const isAdminRoute =
     typeof window !== 'undefined' &&
     (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'));
 
   const [skills, setSkills] = useState<SkillItem[]>(SKILLS_CATALOG);
-  const [wordIndex, setWordIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
   const [selectedService, setSelectedService] = useState<string>(COPY.services.list[0]);
-
-  useEffect(() => {
-    if (isAdminRoute) return;
-    const id = window.setInterval(() => {
-      setWordIndex((prev) => (prev + 1) % COPY.hero.rotatingWords.length);
-    }, 2600);
-    return () => window.clearInterval(id);
-  }, [isAdminRoute]);
 
   useEffect(() => {
     if (isAdminRoute) return;
@@ -79,6 +101,28 @@ export const App: React.FC = () => {
     };
   }, [isAdminRoute]);
 
+  const handleCopyPhone = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(SITE_CONFIG.paymentPhoneCompact);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = SITE_CONFIG.paymentPhoneCompact;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2200);
+  }, []);
+
+  const scrollToOffer = useCallback(() => {
+    const el = document.getElementById('offer');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
   if (isAdminRoute) {
     return (
       <MotionConfig reducedMotion="user">
@@ -94,30 +138,6 @@ export const App: React.FC = () => {
       </MotionConfig>
     );
   }
-
-  const handleCopyPhone = async () => {
-    try {
-      await navigator.clipboard.writeText(SITE_CONFIG.paymentPhoneCompact);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = SITE_CONFIG.paymentPhoneCompact;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2200);
-  };
-
-  const scrollToOffer = () => {
-    const el = document.getElementById('offer');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const rotatingWord = COPY.hero.rotatingWords[wordIndex];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -187,23 +207,13 @@ export const App: React.FC = () => {
             <div className="container hero-inner">
               <div className="hero-header-stack">
                 <h1 id="hero-heading" className="hero-heading">
-                  <span>{COPY.hero.line2}</span>
+                  <span className="hero-heading-line1">
+                    <span>مش بنبيعك أداة…</span>{' '}
+                    <span className="hero-nowrap">بنديك طريقة شغل</span>
+                  </span>
                   <span className="hero-heading-row2">
                     <span>{COPY.hero.line3Prefix}</span>{' '}
-                    <span className="hero-rotating-slot">
-                      <AnimatePresence mode="wait">
-                        <motion.span
-                          key={rotatingWord}
-                          className="hero-rotating-word"
-                          initial={{ y: 12, opacity: 0 }}
-                          animate={{ y: 0, opacity: 1 }}
-                          exit={{ y: -12, opacity: 0 }}
-                          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                        >
-                          {rotatingWord}
-                        </motion.span>
-                      </AnimatePresence>
-                    </span>
+                    <HeroRotatingWord />
                   </span>
                 </h1>
 
@@ -282,15 +292,23 @@ export const App: React.FC = () => {
           </section>
 
           {/* SECTION 1.5: Why We Are Not a Tool */}
-          <section id="why-not-tool" className="section-block">
-            <div className="container container-narrow">
-              <div className="bento-cell bento-light">
-                <div className="bento-cell-head">
+          <section id="why-not-tool" className="section-block section-manifesto">
+            <div className="container">
+              <div className="manifesto-card">
+                <div className="manifesto-head">
+                  <span className="manifesto-eyebrow">الفرق الحقيقي</span>
                   <h2>{COPY.notATool.title}</h2>
-                  {COPY.notATool.lines.map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
                 </div>
+                <ol className="manifesto-points">
+                  {COPY.notATool.lines.map((line, index) => (
+                    <li key={line} className="manifesto-point">
+                      <span className="manifesto-num" aria-hidden="true">
+                        0{index + 1}
+                      </span>
+                      <p>{line}</p>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
           </section>
@@ -312,7 +330,9 @@ export const App: React.FC = () => {
                   <div className="bento-cell-head">
                     <h3>{COPY.power.readyFor} أشهر أدوات الذكاء الاصطناعي</h3>
                     <p>
-                      بتحمّل ملف <code className="inline-code">.skill</code> وتحطه في الأداة اللي شغال عليها (زي Claude أو Codex أو Antigravity أو Cursor) — المهارة بتشتغل جواها ومش بديل عن حسابك فيها.
+                      بتحمّل ملف <code className="inline-code">.skill</code> وتحطه في الأداة اللي شغال عليها (زي{' '}
+                      <bdi dir="ltr">Claude</bdi> أو <bdi dir="ltr">Codex</bdi> أو <bdi dir="ltr">Antigravity</bdi> أو{' '}
+                      <bdi dir="ltr">Cursor</bdi>) — المهارة بتشتغل جواها ومش بديل عن حسابك فيها.
                     </p>
                   </div>
                   <div className="tools-inline-grid">
@@ -385,17 +405,17 @@ export const App: React.FC = () => {
                       </div>
                     ))}
                   </div>
-                  <p style={{ marginTop: 12, fontSize: 13.5, color: 'var(--muted)' }}>
-                    {COPY.why.compareLinksNote}{' '}
-                    <a href="#skills" style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'underline' }}>
+                  <p className="compare-links-row">
+                    <span>{COPY.why.compareLinksNote}</span>{' '}
+                    <a href="#skills" className="compare-link-accent">
                       شوف فيديوهات الشغل الحقيقي في المكتبة فوق
                     </a>
                     {' · '}
-                    <a href="/videos/akhbari-style-demo.mp4" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'underline' }}>
+                    <a href="/videos/akhbari-style-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
                       فيديو الإخباري
                     </a>
                     {' · '}
-                    <a href="/videos/motion-collage-style-demo.mp4" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'underline' }}>
+                    <a href="/videos/motion-collage-style-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
                       فيديو الموشن كولاج
                     </a>
                   </p>
@@ -418,8 +438,10 @@ export const App: React.FC = () => {
                     <span className="step-index" aria-hidden="true">
                       0{step.num}
                     </span>
-                    <h3>{step.title}</h3>
-                    <p>{step.desc}</p>
+                    <div className="step-content">
+                      <h3>{step.title}</h3>
+                      <p>{step.desc}</p>
+                    </div>
                   </li>
                 ))}
               </ol>
