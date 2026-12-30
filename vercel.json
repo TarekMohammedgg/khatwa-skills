@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "true",
-  "buildCommand": "node -e \"const fs=require('fs');fs.mkdirSync('vercel-redirect',{recursive:true});fs.writeFileSync('vercel-redirect/index.html','<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=\\\"0;url=https://khatwa-skills.pages.dev/\\\"><title>مهارات خطوة</title><p><a href=\\\"https://khatwa-skills.pages.dev/\\\">جاري التحويل إلى مهارات خطوة...</a></p>');\"",
+  "buildCommand": "mkdir -p vercel-redirect && echo redirect > vercel-redirect/index.html",
   "outputDirectory": "vercel-redirect",
   "redirects": [
     {
