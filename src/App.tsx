@@ -208,7 +208,7 @@ export const App: React.FC = () => {
               <div className="hero-header-stack">
                 <h1 id="hero-heading" className="hero-heading">
                   <span className="hero-heading-line1">
-                    <span>مش بنبيعك أداة…</span>{' '}
+                    <span className="hero-nowrap">مش بنبيعك أداة…</span>{' '}
                     <span className="hero-nowrap">بنديك طريقة شغل</span>
                   </span>
                   <span className="hero-heading-row2">
