@@ -2,12 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "true",
-  "buildCommand": "mkdir -p vercel-redirect && echo redirect > vercel-redirect/index.html",
+  "buildCommand": "mkdir -p vercel-redirect && echo ok > vercel-redirect/.keep",
   "outputDirectory": "vercel-redirect",
   "redirects": [
     {
-      "source": "/:path*",
-      "destination": "https://khatwa-skills.pages.dev/:path*",
+      "source": "/",
+      "destination": "https://khatwa-skills.pages.dev/",
+      "permanent": true
+    },
+    {
+      "source": "/:path+",
+      "destination": "https://khatwa-skills.pages.dev/:path+",
       "permanent": true
     }
   ]
