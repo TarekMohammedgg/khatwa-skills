@@ -580,12 +580,12 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
 
                   {/* 3. How to Use Section */}
                   <div className="notion-section">
-                    <h4 className="notion-section-title">إزاي تستخدمها؟</h4>
+                    <h4 className="notion-section-title">إزاي بتشتغل؟</h4>
                     <ol className="notion-steps">
                       <li>
                         <span className="notion-step-num">1</span>
                         <div>
-                          <strong>نزّل الملف وحطّه في أداتك</strong>
+                          <strong>اختار الستايل وحط الملف في أداتك</strong>
                           <p>
                             اسحب ملف <code className="inline-code">{activeSkill.fileName}</code> في{' '}
                             Claude أو Cursor أو Codex أو Antigravity مرة واحدة بس.
@@ -595,18 +595,26 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = ({
                       <li>
                         <span className="notion-step-num">2</span>
                         <div>
-                          <strong>نادي الأداة واكتب طلبك بالعربي</strong>
+                          <strong>جاوب على الأسئلة</strong>
                           <p>
-                            اكتب <code className="inline-code">{activeSkill.command}</code> ومعاه فكرتك — بتشتغل بخطوات:{' '}
-                            {activeSkill.demoSteps.join(' ← ')}.
+                            شغّل <code className="inline-code">{activeSkill.command}</code> — المهارة بتسألك الأول وتحدد معاك الستايل والهدف عشان الشغل يمشي مظبوط.
                           </p>
                         </div>
                       </li>
                       <li>
                         <span className="notion-step-num">3</span>
                         <div>
-                          <strong>استلم النتيجة جاهزة للتنفيذ</strong>
-                          <p>{activeSkill.deliverable}.</p>
+                          <strong>تجهيز الخامات لو معكش Raw video</strong>
+                          <p>
+                            لو معاك فيديو Raw بتكمّل على طول. ولو معكش Raw، بتديك برومبتات للصور، وبرومبت للصوت تستخدمه على ElevenLabs، وترشيح موسيقى ترفعها على Gemini Music.
+                          </p>
+                        </div>
+                      </li>
+                      <li>
+                        <span className="notion-step-num">4</span>
+                        <div>
+                          <strong>استلم الريل جاهز للنشر</strong>
+                          <p>بتطلّعلك الريل نفسه جاهز للنشر — مش ورقة برومبتات. ({activeSkill.deliverable})</p>
                         </div>
                       </li>
                     </ol>

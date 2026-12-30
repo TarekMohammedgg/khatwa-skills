@@ -156,13 +156,16 @@ export const App: React.FC = () => {
 
               <ul className="nav-links">
                 <li>
+                  <a href="#why-not-tool">ليه مش أداة</a>
+                </li>
+                <li>
                   <a href="#skills">{COPY.nav.skills}</a>
                 </li>
                 <li>
-                  <a href="#why">ليه الباقة</a>
+                  <a href="#why">الفرق</a>
                 </li>
                 <li>
-                  <a href="#steps">طريقة التحويل</a>
+                  <a href="#steps">إزاي بتشتغل</a>
                 </li>
                 <li>
                   <a href="#faq">{COPY.nav.faq}</a>
@@ -184,7 +187,7 @@ export const App: React.FC = () => {
             <div className="container hero-inner">
               <div className="hero-header-stack">
                 <h1 id="hero-heading" className="hero-heading">
-                  <span>اكتب فكرتك… وسيب المونتاج عليها</span>
+                  <span>{COPY.hero.line2}</span>
                   <span className="hero-heading-row2">
                     <span>{COPY.hero.line3Prefix}</span>{' '}
                     <span className="hero-rotating-slot">
@@ -207,8 +210,8 @@ export const App: React.FC = () => {
                 <p className="hero-subtitle">{COPY.hero.subtitle}</p>
 
                 <div className="hero-cta-row">
-                  <a href="#offer" className="btn-primary hero-primary-btn">
-                    <span>خد الـ 3 مهارات بـ500 بدل 750</span>
+                  <a href="#steps" className="btn-primary hero-primary-btn">
+                    <span>{COPY.hero.primaryPayBtn}</span>
                     <ArrowIcon size={17} />
                   </a>
                   <a
@@ -240,10 +243,10 @@ export const App: React.FC = () => {
 
                 {/* Big offer panel: the deal, impossible to miss */}
                 <div className="hero-offer-panel" role="region" aria-label="عرض الـ 3 مهارات">
-                  <span className="hero-offer-badge">عرض الـ 3 مهارات الجاهزة</span>
+                  <span className="hero-offer-badge">خبرة مونتاج، مش Skill وبس</span>
                   <h2 className="hero-offer-title">
-                    ستايل إخباري يشد العين، وايت مينيمال نضيف، وموشن كولاج سينمائي —
-                    الـ 3 في إيدك من أول تحويل
+                    ستايل إخباري، وايت مينيمال، وموشن كولاج —
+                    3 طرق شغل جاهزة تطلّعلك ريل كامل للنشر
                   </h2>
                   <div className="hero-offer-price-row">
                     <span className="hero-offer-price">
@@ -253,7 +256,7 @@ export const App: React.FC = () => {
                     <span className="hero-offer-save">وفّر 250 جنيه</span>
                   </div>
                   <p className="hero-offer-single">
-                    وعايز واحدة أو اتنين؟ مهارة بـ250 ج.م · مهارتين بـ400 ج.م — دفع مرة واحدة، من غير اشتراك شهري.
+                    وعايز واحدة أو اتنين؟ مهارة بـ250 ج.م · مهارتين بـ400 ج.م — شراء مرة واحدة للمهارة، والأدوات اللي بتشتغل عليها ليها خططها المستقلة.
                   </p>
                   <a href="#offer" className="hero-offer-cta">
                     <span>اطلب الـ 3 مهارات دلوقتي</span>
@@ -270,9 +273,23 @@ export const App: React.FC = () => {
                     </li>
                     <li>
                       <CheckIcon size={15} />
-                      <span>الفيديوهات اللي تحت شغل المهارات الحقيقي، شوفها قبل ما تدفع</span>
+                      <span>الفيديوهات اللي تحت ريلز حقيقية طالعة من شغل المهارات، شوفها قبل ما تدفع</span>
                     </li>
                   </ul>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 1.5: Why We Are Not a Tool */}
+          <section id="why-not-tool" className="section-block">
+            <div className="container container-narrow">
+              <div className="bento-cell bento-light">
+                <div className="bento-cell-head">
+                  <h2>{COPY.notATool.title}</h2>
+                  {COPY.notATool.lines.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
                 </div>
               </div>
             </div>
@@ -295,7 +312,7 @@ export const App: React.FC = () => {
                   <div className="bento-cell-head">
                     <h3>{COPY.power.readyFor} أشهر أدوات الذكاء الاصطناعي</h3>
                     <p>
-                      حمّل ملف <code className="inline-code">.skill</code> وارفعه في الأداة اللي شغال عليها على ويندوز أو ماك أو لينكس — من غير إعدادات معقدة.
+                      بتحمّل ملف <code className="inline-code">.skill</code> وتحطه في الأداة اللي شغال عليها (زي Claude أو Codex أو Antigravity أو Cursor) — المهارة بتشتغل جواها ومش بديل عن حسابك فيها.
                     </p>
                   </div>
                   <div className="tools-inline-grid">
@@ -316,12 +333,12 @@ export const App: React.FC = () => {
                 {/* Cell 2 (5 cols — Deep Khatwa Navy Anchor): One-Time Price & ROI */}
                 <li className="bento-cell bento-narrow bento-navy">
                   <div className="bento-metric-top">
-                    <span className="bento-metric-label">مرة واحدة مدى الحياة</span>
+                    <span className="bento-metric-label">شراء مرة واحدة للمهارة</span>
                     <div className="bento-metric-figure">
                       <span>500</span>
                       <small>ج.م</small>
                     </div>
-                    <span className="bento-metric-compare">الـ 3 مهارات مع بعض بدل 750 ج.م · مهارتين بـ 400 · مهارة بـ 250 · بدون اشتراك شهري</span>
+                    <span className="bento-metric-compare">الـ 3 مهارات مع بعض بدل 750 ج.م · مهارتين بـ 400 · مهارة بـ 250</span>
                   </div>
                   <p className="bento-metric-foot">{COPY.why.bottomNote}</p>
                 </li>
@@ -368,17 +385,31 @@ export const App: React.FC = () => {
                       </div>
                     ))}
                   </div>
+                  <p style={{ marginTop: 12, fontSize: 13.5, color: 'var(--muted)' }}>
+                    {COPY.why.compareLinksNote}{' '}
+                    <a href="#skills" style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'underline' }}>
+                      شوف فيديوهات الشغل الحقيقي في المكتبة فوق
+                    </a>
+                    {' · '}
+                    <a href="/videos/akhbari-style-demo.mp4" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'underline' }}>
+                      فيديو الإخباري
+                    </a>
+                    {' · '}
+                    <a href="/videos/motion-collage-style-demo.mp4" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'underline' }}>
+                      فيديو الموشن كولاج
+                    </a>
+                  </p>
                 </li>
               </ul>
             </div>
           </section>
 
-          {/* SECTION 3: Minimal Horizontal 3-Step Flow */}
+          {/* SECTION 3: Minimal Horizontal 4-Step Flow */}
           <section id="steps" className="section-block section-steps">
             <div className="container">
               <div className="section-head">
                 <h2>{COPY.steps.title}</h2>
-                <p>التحويل عادي خالص من موبايلك، والاستلام فوري على واتساب.</p>
+                <p>{COPY.steps.subtitle}</p>
               </div>
 
               <ol className="steps-grid">
