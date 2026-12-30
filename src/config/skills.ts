@@ -188,4 +188,63 @@ export const SKILLS_CATALOG: SkillItem[] = [
     videoSrc: '/videos/motion-collage-style-demo.mp4',
     videoPoster: '/videos/motion-collage-style-poster.jpg',
   },
+  {
+    id: 'paper-cut-reels',
+    itemType: 'skill',
+    demoVariant: 'motion-reel',
+    status: 'available',
+    category: 'motion',
+    categoryLabel: 'موشن وإعلانات',
+    fileName: 'paper-cut-reels.skill',
+    storagePath: 'skills/paper-cut-reels.skill',
+    command: '/paper-cut-reels',
+    version: 'v1.0',
+    bundleSummary: 'SKILL.md · محرك كولاج ورقي · 12 مؤثر CC0 · Storyboard تفاعلي · خط عربي',
+    title: 'مهارة الكولاج الورقي (Paper Cut Reels)',
+    shortTitle: 'الكولاج الورقي',
+    oneLiner:
+      'بتسألك سؤال ورا التاني وتطلّعلك ريل إعلاني بستايل الكولاج الورقي وتنيات الورق وعلامات الفرشة الحمرا — جاهز للنشر 9:16 من غير After Effects.',
+    summary:
+      'حتى لو معندكش أي خبرة في المونتاج أو البرومبتس ولا عندك سكريبت أو فويس أو صور — المهارة بتمشي معاك سؤال واحد في كل رسالة بلهجتك (مصري / فصحى / إنجليزي): تكتبلك سكريبت ريلز خاطف، تجهزلك سكريبت الفويس بالمشاعر والوقفات لـ ElevenLabs أو Google TTS المجاني (من غير ما تطلب منك API Keys)، وتديك برومبت الموسيقى لـ Google Gemini / Flow Music، وبرومبتات الصور (حتى لو شغال على Claude!) وتقص الخلفية الخضرا أوتوماتيك وتراجع الجودة — وفي الآخر تبنيلك مشاهد كولاج ورقي بطبقات مستقلة، تنيات ورق، علامات فرشة جافة (×)، حماية للوش في الانتقالات، و12 مؤثر صوتي ورقي أصلي، وتسلّمك الريل جاهز للنشر بنسختين (بموسيقى ومن غير موسيقى) + لوحة Storyboard تفاعلية.',
+    deliverable:
+      'ملف المهارة كامل (SKILL.md + محرك الرندر Node/FFmpeg + 12 مؤثر صوتي ورقي CC0 + خط عربي Markazi + 7 قوالب جاهزة + سكريبتات فحص الصوت وقص الكروما)',
+    highlights: [
+      'بتسألك سؤال واحد في كل رسالة وتبني معاك الفكرة والسكريبت من الصفر وتحفظ تقدمك عشان تكمل في أي وقت',
+      'شغالة على Claude وكل الأدوات: بتديك برومبتات الصور لـ Gemini / Flow وتقص الخلفية الخضرا أو الماجنتا أوتوماتيك وتراجع الجودة',
+      'بتجهزلك سكريبت الفويس بالمشاعر والوقفات لـ ElevenLabs أو Google AI Studio TTS المجاني + برومبت موسيقى Google Gemini (من غير API Keys)',
+      'ستايل الكولاج الورقي الكامل: تنيات ورق قطرية، علامات الفرشة الحمرا الجافة، تتابع صور مطبوعة، حماية للوش في النقلات، و12 مؤثر صوتي CC0',
+      'بتسلّمك 5 ملفات جاهزة: Reel.mp4 (بموسيقى)، Reel-NoMusic.mp4 (صوت ومؤثرات بس لأصوات التريند)، Preview.mp4، وStoryboard تفاعلي HTML + PNG',
+    ],
+    demoTagline: 'ريل كولاج ورقي 9:16 جاهز للنشر بتنيات ورق وعلامات فرشة حمرا وStoryboard تفاعلي',
+    demoSteps: [
+      'جاوب على الأسئلة سؤال سؤال',
+      'جهّز الفويس والموسيقى والصور بالخطوات الجاهزة',
+      'استلم الريل 1080p والـ Storyboard جاهز للنشر',
+    ],
+    examplePrompt:
+      'استخدم /paper-cut-reels وساعدني أعمل ريل 25 ثانية بالمصري بستايل الكولاج الورقي لبراندي، لسه معنديش سكريبت ولا فويس ولا صور — امشي معايا سؤال سؤال من الصفر.',
+    packageFiles: [
+      'SKILL.md',
+      'QUICKSTART_AR.md',
+      'scripts/motion.cjs',
+      'scripts/board.cjs',
+      'scripts/extract_props.py',
+      'scripts/mix_audio.cjs',
+      'assets/sfx/',
+      'assets/Markazi-Bold.ttf',
+      'references/',
+    ],
+    skillMdPreview: [
+      'name: paper-cut-reels',
+      'ستايل الكولاج الورقي الإعلاني — 1080x1920 + Storyboard تفاعلي',
+      '1. اسأل سؤال واحد في المرة (براند/شخصي، ألوان، هدف، لهجة، خامات)',
+      '2. اكتب سكريبت ريلز خاطف + سكريبت ElevenLabs / Google TTS + برومبت موسيقى Gemini',
+      '3. طبّق Track A (توليد مباشر) أو Track B (برومبتات صور + قص كروما + فحص جودة)',
+      '4. ركّب تنيات الورق والفرشة الحمرا والمؤثرات وسلّم Reel.mp4 + Reel-NoMusic.mp4 + Storyboard',
+    ],
+    sortOrder: 4,
+    videoSrc: '/videos/paper-cut-reels-demo.mp4',
+    videoPoster: '/videos/paper-cut-reels-poster.jpg',
+  },
 ];
+

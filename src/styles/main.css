@@ -831,10 +831,10 @@ ol {
   white-space: nowrap;
 }
 
-/* Minimal 3-Column Premium Grid View */
+/* Balanced 2-Column Premium Grid View (2x2 for 4 skills) */
 .skills-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -876,7 +876,7 @@ ol {
 .skill-card-thumb {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   background: var(--navy);
   overflow: hidden;
   border-bottom: 1px solid var(--line);

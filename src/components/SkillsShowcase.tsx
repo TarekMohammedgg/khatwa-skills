@@ -721,7 +721,7 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = memo(({
                       <div className="notion-gate-row">
                         <div className="notion-gate-copy">
                           <strong>المهارة دي هتتضاف لحسابك ببلاش أول ما تجهز</strong>
-                          <p>المتاح دلوقتي 3 مهارات جاهزة: الستايل الإخباري، الوايت مينيمال، والموشن كولاج — تقدر تاخد واحدة أو اتنين أو الـ 3 مع بعض.</p>
+                          <p>المتاح دلوقتي 4 مهارات جاهزة: الستايل الإخباري، الوايت مينيمال، الموشن كولاج، والكولاج الورقي — تقدر تاخد واحدة أو اتنين أو باقة الـ 3 مع بعض.</p>
                         </div>
                         <div className="notion-gate-actions">
                           <button type="button" onClick={handlePayFromModal} className="btn-primary btn-sm">

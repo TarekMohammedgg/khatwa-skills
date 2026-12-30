@@ -255,8 +255,8 @@ export const App: React.FC = () => {
                 <div className="hero-offer-panel" role="region" aria-label="عرض الـ 3 مهارات">
                   <span className="hero-offer-badge">خبرة مونتاج، مش Skill وبس</span>
                   <h2 className="hero-offer-title">
-                    ستايل إخباري، وايت مينيمال، وموشن كولاج —
-                    3 طرق شغل جاهزة تطلّعلك ريل كامل للنشر
+                    إخباري، وايت مينيمال، موشن كولاج، وكولاج ورقي —
+                    اختار أي 3 طرق شغل جاهزة تطلّعلك ريل كامل للنشر
                   </h2>
                   <div className="hero-offer-price-row">
                     <span className="hero-offer-price">
@@ -417,6 +417,10 @@ export const App: React.FC = () => {
                     {' · '}
                     <a href="/videos/motion-collage-style-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
                       فيديو الموشن كولاج
+                    </a>
+                    {' · '}
+                    <a href="/videos/paper-cut-reels-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
+                      فيديو الكولاج الورقي
                     </a>
                   </p>
                 </li>
