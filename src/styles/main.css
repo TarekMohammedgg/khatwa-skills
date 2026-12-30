@@ -432,7 +432,7 @@ ol {
   align-items: baseline;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.2em;
+  gap: 0.28em;
 }
 
 .hero-rotating-slot {
@@ -3441,8 +3441,16 @@ ol {
     font-size: clamp(27px, 7.4vw, 36px);
   }
 
+  .hero-heading-row2 {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
   .hero-rotating-slot {
-    min-height: 1.24em;
+    min-height: 1.3em;
+    align-items: center;
+    white-space: nowrap;
   }
 
   .hero-cta-row {
