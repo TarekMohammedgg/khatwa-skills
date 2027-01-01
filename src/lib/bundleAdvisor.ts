@@ -15,7 +15,8 @@ export type AdvisorVideoType =
   | 'explainer'
   | 'fast-reels'
   | 'product-ads'
-  | 'stories';
+  | 'stories'
+  | 'podcast';
 
 export type AdvisorGoal = 'views' | 'sales' | 'authority' | 'agency';
 
@@ -52,6 +53,11 @@ export const ADVISOR_VIDEO_TYPES: AdvisorOption<AdvisorVideoType>[] = [
     id: 'stories',
     label: 'قصص وحكايات ووثائقيات',
     hint: 'حكاية ورا الحدث بأسلوب جرايد وصور أرشيفية (Vox)',
+  },
+  {
+    id: 'podcast',
+    label: 'بودكاست وحوارات ومقاطع عميقة',
+    hint: 'لقطات بودكاست، حوارات، خواطر وأفكار بطبقات سينمائية وإضاءة مركّزة',
   },
 ];
 
@@ -136,6 +142,7 @@ const VIDEO_TYPE_TO_SKILL_ID: Record<AdvisorVideoType, string> = {
   'fast-reels': 'motion-collage-style',
   'product-ads': 'paper-cut-reels',
   stories: 'vox-reel-studio',
+  podcast: 'editorial-motion-studio',
 };
 
 const SKILL_KEYWORDS: Record<string, string[]> = {
@@ -253,6 +260,32 @@ const SKILL_KEYWORDS: Record<string, string[]> = {
     'documentary',
     'history',
   ],
+  'editorial-motion-studio': [
+    'بودكاست',
+    'حوار',
+    'حوارات',
+    'لقاء',
+    'لقاءات',
+    'مقابله',
+    'اقتباس',
+    'اقتباسات',
+    'صوتي',
+    'كلام',
+    'فنجان',
+    'تأمل',
+    'تامل',
+    'تنميه',
+    'فلسفه',
+    'فكره',
+    'مقطع صوتي',
+    'سينمائي',
+    'داكن',
+    'podcast',
+    'interview',
+    'quote',
+    'editorial',
+    'cinematic',
+  ],
 };
 
 const SKILL_REASONS: Record<string, { direct: string; complement: string }> = {
@@ -275,6 +308,10 @@ const SKILL_REASONS: Record<string, { direct: string; complement: string }> = {
   'vox-reel-studio': {
     direct: 'بتحكي القصة ورا الحدث بأسلوب وثائقي (جرايد متحركة وصور أرشيفية) ومراجعة للمشاهد قبل التصدير.',
     complement: 'بتضيف لحسابك فيديوهات قصصية ووثائقية عميقة ترفع قيمة المحتوى ومعدل الحفظ.',
+  },
+  'editorial-motion-studio': {
+    direct: 'بتحوّل مقاطع البودكاست والحوارات والاقتباسات لريل سينمائي 60fps بطبقات متحركة وإضاءة مركّزة.',
+    complement: 'مثالية لما تحب تبرز اقتباس قوي أو فكرة عميقة بأسلوب بصري سينمائي هادئ وفخم.',
   },
 };
 
@@ -360,6 +397,7 @@ export function recommendSkillBundle(
       'motion-collage-style': 4,
       'akhbari-style': 3,
       'vox-reel-studio': 2,
+      'editorial-motion-studio': 2,
     },
     sales: {
       'paper-cut-reels': 5,
@@ -369,12 +407,14 @@ export function recommendSkillBundle(
     authority: {
       'vox-reel-studio': 4,
       'white-minimal-style': 4,
+      'editorial-motion-studio': 4,
       'akhbari-style': 2,
     },
     agency: {
       'paper-cut-reels': 3,
       'motion-collage-style': 3,
       'white-minimal-style': 3,
+      'editorial-motion-studio': 3,
       'akhbari-style': 2,
       'vox-reel-studio': 2,
     },

@@ -46,6 +46,12 @@ const SKILL_RUNTIME_MAP: Record<string, SkillRuntimeInfo> = {
     summary:
       'التخطيط ومراجعة المشاهد من أي جهاز، وتصدير الريل الوثائقي النهائي بيحتاج كمبيوتر عليه Python وFFmpeg.',
   },
+  'editorial-motion-studio': {
+    tools: 'Node.js + Python + FFmpeg',
+    needsComputerForRender: true,
+    summary:
+      'الأسئلة والسكريبتات وبرومبتات الصوت والصور من أي جهاز، وتصدير الريل 60 FPS بالطبقات بيحتاج كمبيوتر عليه Node.js وPython وFFmpeg.',
+  },
 };
 
 export function getSkillRuntimeInfo(skillId: string): SkillRuntimeInfo {

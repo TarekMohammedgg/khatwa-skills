@@ -277,6 +277,63 @@ export const SKILLS_CATALOG: SkillItem[] = [
     "bundleSummary": "أثر",
     "skillMdPreview": []
 },
+  {
+    id: 'editorial-motion-studio',
+    itemType: 'skill',
+    demoVariant: 'motion-reel',
+    status: 'available',
+    category: 'motion',
+    categoryLabel: 'موشن وإعلانات',
+    fileName: 'editorial-motion-studio.skill',
+    storagePath: 'skills/editorial-motion-studio.skill',
+    command: '/editorial-motion-studio',
+    version: 'v1.0',
+    bundleSummary: 'SKILL.md · محرك 60 FPS بطبقات مستقلة · خط IBM Plex Arabic · قص RGBA · مراجعة متصفح',
+    title: 'عمق — بودكاست وحوارات',
+    shortTitle: 'عمق',
+    oneLiner: 'حوّل مقطع بودكاست أو فكرة لريل سينمائي بطبقات متحركة وإضاءة مركّزة.',
+    summary:
+      'ابعت لقطة بودكاست أو ابدأ من الصفر. عمق بتمشي معاك بأسئلة بسيطة وتطلّع ريل 60 فريم بطبقات مستقلة، عدّادات وتفرّعات متحركة، وتزامن دقيق مع الصوت.',
+    demoTagline: 'حوّل مقطع بودكاست أو فكرة لريل سينمائي بطبقات متحركة وإضاءة مركّزة.',
+    deliverable:
+      'ملف المهارة كامل (SKILL.md + محرك 60 FPS بطبقات مستقلة + خط IBM Plex Sans Arabic وAlmarai + سكريبت قص RGBA + مراجعة فريم بفريم)',
+    highlights: [
+      'مناسبة لغير المبرمج بالكامل: بتشتغل بوضعين — إما تدّيها فيديو وتطبّق عليه الموشن، أو تبدأ معاك من الصفر بأسئلة واضحة',
+      'لو مفيش تعليق صوتي: بتسألك وبتكتبلك نسختين (Raw Script + Raw Script مع تعبيرات الأداء) مع خطوات 1-2-3 لـ ElevenLabs وGoogle TTS أو تولّدهولك بنفسها',
+      'لو أداتك مش بتولّد صور: بتديك حزمة برومبتات جاهزة للنسخ عشان تعمل الصور وترجعها، وتقصّها أوتوماتيك كطبقات شفافة (RGBA)',
+      'رندر ناعم 60 FPS بـ IBM Plex Sans Arabic وMotion Blur متزامن مع النقلات، عدّادات أرقام حادة، وتفرّعات عضوية بدون After Effects',
+    ],
+    demoSteps: [
+      'جاوب على الأسئلة أو ابعت الفيديو',
+      'جهّز الصوت والصور بالخطوات الجاهزة',
+      'استلم الريل 60 FPS جاهز للنشر',
+    ],
+    examplePrompt:
+      'استخدم /editorial-motion-studio وساعدني أعمل ريل بودكاست 30 ثانية بطبقات متحركة وإضاءة سينمائية — ابدأ معايا بالأسئلة من الصفر.',
+    packageFiles: [
+      'SKILL.md',
+      'references/onboarding-questions.md',
+      'references/voiceover-guide.md',
+      'references/image-prompts-guide.md',
+      'references/motion-craft-cookbook.md',
+      'scripts/engine_template.js',
+      'scripts/render_60fps.py',
+      'scripts/extract_rgba.py',
+      'scripts/verify_output.py',
+      'assets/fonts/',
+    ],
+    skillMdPreview: [
+      'name: editorial-motion-studio',
+      'عمق — بودكاست وحوارات بطبقات 60 FPS وIBM Plex Sans Arabic',
+      '1. اختار الوضع: طبّق على فيديو جاهز أو ابدأ من الصفر بأسئلة بسيطة',
+      '2. جهّز الصوت: Raw Script + Raw Script بالتعبيرات مع خطوات 1-2-3 لـ ElevenLabs / Google TTS أو توليد تلقائي',
+      '3. ولّد الصور أو استخدم حزمة البرومبتات + قص RGBA تلقائي بدون خلفية بيضاء',
+      '4. صدّر الريل 60 FPS مع Motion Blur متزامن وافحصه قبل التسليم',
+    ],
+    sortOrder: 60,
+    videoSrc: '/videos/omq-demo.mp4',
+    videoPoster: '/videos/omq-poster.jpg',
+  },
 ];
 
 export const SKILL_GOALS: Record<string, string> = {
@@ -284,5 +341,6 @@ export const SKILL_GOALS: Record<string, string> = {
   "white-minimal-style": "أشرح فكرة",
   "motion-collage-style": "أعمل ريل سريع",
   "paper-cut-reels": "أعلن عن منتج",
-  "vox-reel-studio": "أحكي قصة"
+  "vox-reel-studio": "أحكي قصة",
+  "editorial-motion-studio": "أحوّل بودكاست لريل"
 };

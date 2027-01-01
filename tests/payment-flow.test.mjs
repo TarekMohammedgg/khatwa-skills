@@ -328,19 +328,20 @@ test('end-to-end payment, validation, immutable selections, duplicate guards, re
     'skills/motion-collage-style.skill',
     'skills/paper-cut-reels.skill',
     'skills/vox-reel-studio.skill',
+    'skills/editorial-motion-studio.skill',
     'skills/secret-unregistered.skill',
   ];
   for (const key of skillFiles) {
     await bucket.put(key, `payload:${key}`, { httpMetadata: { contentType: 'application/octet-stream' } });
   }
 
-  // Fresh schema must contain all 5 named skills with Arabic short titles intact.
-  const fiveSkills = db.sqlite
+  // Fresh schema must contain all 6 named skills with Arabic short titles intact.
+  const seededSkills = db.sqlite
     .prepare(`SELECT id, short_title FROM skills WHERE status = 'available' ORDER BY sort_order`)
     .all();
   assert.deepEqual(
-    fiveSkills.map((s) => s.short_title),
-    ['نبض', 'صفاء', 'إيقاع', 'قصاصة', 'أثر']
+    seededSkills.map((s) => s.short_title),
+    ['نبض', 'صفاء', 'إيقاع', 'قصاصة', 'أثر', 'عمق']
   );
 
   // Admin login
@@ -404,10 +405,10 @@ test('end-to-end payment, validation, immutable selections, duplicate guards, re
 
   // Tampered amount -> 400 (including retired 2->400 and 3->500 prices on new submissions)
   for (const [skillIds, amountEgp] of [
-    [fiveSkills.slice(0, 4).map((skill) => skill.id), 250],
-    [fiveSkills.slice(0, 2).map((skill) => skill.id), 400],
-    [fiveSkills.slice(0, 3).map((skill) => skill.id), 500],
-    [fiveSkills.map((skill) => skill.id), 500],
+    [seededSkills.slice(0, 4).map((skill) => skill.id), 250],
+    [seededSkills.slice(0, 2).map((skill) => skill.id), 400],
+    [seededSkills.slice(0, 3).map((skill) => skill.id), 500],
+    [seededSkills.slice(0, 5).map((skill) => skill.id), 500],
   ]) {
     assert.equal(
       (
@@ -1548,6 +1549,7 @@ test('catalog, pricing and recommendations price 1 at 250, 4 at 500, and other c
     'motion-collage-style',
     'paper-cut-reels',
     'vox-reel-studio',
+    'editorial-motion-studio',
   ]) {
     const runtime = guidesMod.getSkillRuntimeInfo(id);
     assert.equal(runtime.needsComputerForRender, true);
