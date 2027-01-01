@@ -73,7 +73,30 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       'SELECT * FROM skills ORDER BY sort_order ASC, created_at DESC'
     ).all<DbSkillRow>();
 
-    const skills = (results || []).map(formatDbSkillForAdmin);
+    const formatted = (results || []).map(formatDbSkillForAdmin);
+    const skills = await Promise.all(
+      formatted.map(async (skill) => {
+        const key = resolveSkillStorageKey(skill);
+        if (!context.env.BUCKET || !key || !isSafeR2Key(key)) {
+          return { ...skill, r2_exists: false, file_size_bytes: null };
+        }
+        try {
+          const head = await context.env.BUCKET.head(key);
+          return {
+            ...skill,
+            r2_exists: Boolean(head),
+            file_size_bytes: head ? head.size : null,
+          };
+        } catch {
+          return {
+            ...skill,
+            r2_exists: Boolean(skill.storage_path),
+            file_size_bytes: null,
+          };
+        }
+      })
+    );
+
     return jsonResponse({ ok: true, skills }, 200);
   } catch {
     return jsonResponse({ ok: false, error: 'تعذّر تحميل المهارات من Cloudflare D1.' }, 500);
@@ -165,7 +188,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         tokenSecret
       );
 
-      return jsonResponse({ ok: true, downloadUrl }, 200);
+      return jsonResponse({ ok: true, downloadUrl, fileName: row.file_name }, 200);
     }
 
     // 3) Create new skill OR update existing skill in Cloudflare D1

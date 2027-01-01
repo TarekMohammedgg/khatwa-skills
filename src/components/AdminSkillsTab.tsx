@@ -13,11 +13,12 @@ import {
   ChevronDownIcon,
   CloseIcon,
   DownloadFileIcon,
+  PlusIcon,
   SearchIcon,
   UploadIcon,
 } from './Icons';
 
-interface DbSkillRecord {
+export interface DbSkillRecord {
   id: string;
   title: string;
   short_title: string | null;
@@ -27,6 +28,8 @@ interface DbSkillRecord {
   status: SkillStatus | null;
   file_name: string;
   storage_path: string | null;
+  r2_exists?: boolean;
+  file_size_bytes?: number | null;
   command: string | null;
   version: string | null;
   one_liner: string | null;
@@ -63,7 +66,7 @@ interface SkillFormState {
 interface AdminSkillsTabProps {
   token: string;
   onUnauthorized: () => void;
-  onCountChange?: (count: number) => void;
+  onSkillsLoaded?: (skills: DbSkillRecord[]) => void;
 }
 
 const ACCEPTED_EXTENSIONS = '.skill,.md,.txt,.json,.zip,.pdf,.yaml,.yml,.tsx,.ts,.js,.csv';
@@ -156,10 +159,21 @@ function recordToForm(record: DbSkillRecord, indexFallback: number): SkillFormSt
   };
 }
 
+function triggerFileDownload(url: string, fileName?: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  if (fileName) link.download = fileName;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
   token,
   onUnauthorized,
-  onCountChange,
+  onSkillsLoaded,
 }) => {
   const [items, setItems] = useState<DbSkillRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -179,12 +193,15 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadedId, setDownloadedId] = useState<string | null>(null);
+  const [bulkProgress, setBulkProgress] = useState<{ current: number; total: number } | null>(null);
+
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
 
   const editorRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const quickFileInputRef = useRef<HTMLInputElement>(null);
 
   const loadSkills = useCallback(async () => {
     setLoadError(null);
@@ -206,19 +223,19 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       }
 
       if (!res.ok || !data.ok) {
-        setLoadError(data.error || 'تعذّر تحميل قائمة المهارات من Cloudflare D1.');
+        setLoadError(data.error || 'تعذّر تحميل المهارات.');
         return;
       }
 
       const list = data.skills ?? [];
       setItems(list);
-      onCountChange?.(list.length);
+      onSkillsLoaded?.(list);
     } catch {
       setLoadError('مفيش اتصال بالسيرفر حالياً.');
     } finally {
       setLoading(false);
     }
-  }, [token, onUnauthorized, onCountChange]);
+  }, [token, onUnauthorized, onSkillsLoaded]);
 
   useEffect(() => {
     void loadSkills();
@@ -231,11 +248,25 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
     return Array.from({ length: totalSlots }, (_, idx) => {
       const pos = idx + 1;
       let label = `رقم ${pos}`;
-      if (pos === 1) label = 'الأول في المكتبة (1)';
+      if (pos === 1) label = 'الأول (1)';
       else if (pos === totalSlots) label = `الأخير (${pos})`;
       return { value: pos, label };
     });
   }, [items.length, form.originalId, form.position]);
+
+  const distinctTypes = useMemo(() => {
+    const set = new Set<SkillItemType>();
+    for (const item of items) set.add(item.item_type || 'skill');
+    return set;
+  }, [items]);
+
+  const downloadableItems = useMemo(
+    () =>
+      items.filter((item) =>
+        item.r2_exists !== undefined ? item.r2_exists : Boolean(item.storage_path || item.file_name)
+      ),
+    [items]
+  );
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -244,17 +275,13 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
-        (item.one_liner || '').toLowerCase().includes(q) ||
+        (item.short_title || '').toLowerCase().includes(q) ||
         item.file_name.toLowerCase().includes(q) ||
-        (item.command || '').toLowerCase().includes(q) ||
-        getSkillTypeLabel(item.item_type || 'skill').toLowerCase().includes(q)
+        (item.command || '').toLowerCase().includes(q)
       );
     });
   }, [items, query, typeFilter]);
 
-  /**
-   * Smartly extracts title, type, and preview text when a file is dropped or picked.
-   */
   const applyPickedFile = useCallback(
     (file: File, startFresh: boolean) => {
       setSelectedFile(file);
@@ -283,7 +310,6 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         }, 40);
       }
 
-      // Auto-read lightweight text files (.md, .txt, .json, .yaml) to fill preview & frontmatter description
       const isReadableText = /\.(md|txt|json|yaml|yml)$/i.test(file.name) && file.size <= 512_000;
       if (isReadableText) {
         file
@@ -293,12 +319,9 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
               .split(/\r?\n/)
               .map((line) => line.trim())
               .filter((line) => line && line !== '---');
-
             if (lines.length === 0) return;
-
             const descMatch = text.match(/^description:\s*["']?(.+?)["']?$/m);
             const previewSnippet = lines.slice(0, 6).join('\n');
-
             setForm((prev) => ({
               ...prev,
               description:
@@ -310,9 +333,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                 : previewSnippet,
             }));
           })
-          .catch(() => {
-            // Ignore unreadable binary/encoding
-          });
+          .catch(() => undefined);
       }
     },
     [nextPosition]
@@ -359,7 +380,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
   const handleDragLeave = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsDragging(false);
+    if (e.currentTarget === e.target) setIsDragging(false);
   };
 
   const handleDropFile = (e: React.DragEvent, startFresh: boolean) => {
@@ -369,6 +390,90 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
     const file = e.dataTransfer.files?.[0];
     if (file) {
       applyPickedFile(file, startFresh);
+    }
+  };
+
+  const requestSignedDownload = useCallback(
+    async (skillId: string): Promise<{ url: string; fileName?: string } | null> => {
+      const res = await fetch('/api/admin-skills', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action: 'sign_download', id: skillId }),
+      });
+
+      if (res.status === 401) {
+        onUnauthorized();
+        return null;
+      }
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        downloadUrl?: string;
+        fileName?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.downloadUrl) {
+        throw new Error(data.error || 'الملف غير متوفر على R2.');
+      }
+
+      return { url: data.downloadUrl, fileName: data.fileName };
+    },
+    [token, onUnauthorized]
+  );
+
+  const handleAdminDownload = async (item: DbSkillRecord) => {
+    setLoadError(null);
+    setDownloadingId(item.id);
+    try {
+      const signed = await requestSignedDownload(item.id);
+      if (!signed) return;
+      triggerFileDownload(signed.url, signed.fileName || item.file_name);
+      setDownloadedId(item.id);
+      window.setTimeout(() => {
+        setDownloadedId((prev) => (prev === item.id ? null : prev));
+      }, 2200);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'تعذّر تجهيز رابط التنزيل.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleDownloadAll = async () => {
+    if (downloadableItems.length === 0 || bulkProgress) return;
+    setLoadError(null);
+    setStatusNotice(null);
+
+    const total = downloadableItems.length;
+    let succeeded = 0;
+
+    for (let i = 0; i < total; i++) {
+      const item = downloadableItems[i];
+      setBulkProgress({ current: i + 1, total });
+      try {
+        const signed = await requestSignedDownload(item.id);
+        if (!signed) break;
+        triggerFileDownload(signed.url, signed.fileName || item.file_name);
+        succeeded += 1;
+        if (i < total - 1) {
+          await new Promise((r) => window.setTimeout(r, 380));
+        }
+      } catch (err) {
+        setLoadError(
+          `توقف التنزيل عند «${item.short_title || item.title}»: ${
+            err instanceof Error ? err.message : 'خطأ غير متوقع'
+          }`
+        );
+      }
+    }
+
+    setBulkProgress(null);
+    if (succeeded > 0) {
+      setStatusNotice(`بدأ تنزيل ${succeeded} من ${total} ملفات.`);
     }
   };
 
@@ -383,7 +488,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       let finalFileName = form.fileName.trim();
 
       if (selectedFile) {
-        setSaveStage('جاري رفع الملف لـ Cloudflare R2...');
+        setSaveStage('جاري رفع الملف...');
         const signRes = await fetch('/api/admin-skills', {
           method: 'POST',
           headers: {
@@ -411,7 +516,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         };
 
         if (!signRes.ok || !signData.ok || !signData.uploadUrl || !signData.storagePath) {
-          setSaveError(signData.error || 'تعذّر تجهيز رابط رفع الملف في Cloudflare R2.');
+          setSaveError(signData.error || 'تعذّر تجهيز رابط الرفع.');
           return;
         }
 
@@ -424,7 +529,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         });
 
         if (!putRes.ok) {
-          setSaveError('فشل رفع الملف — جرّب تاني أو تأكد إن حجم الملف أقل من 50MB.');
+          setSaveError('فشل رفع الملف — تأكد إن الحجم أقل من 50MB.');
           return;
         }
 
@@ -483,15 +588,15 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
       };
 
       if (!saveRes.ok || !saveData.ok) {
-        setSaveError(saveData.error || 'تعذّر حفظ المهارة في Cloudflare D1.');
+        setSaveError(saveData.error || 'تعذّر حفظ المهارة.');
         return;
       }
 
       const savedTitle = form.title.trim();
       setStatusNotice(
         saveData.mode === 'updated'
-          ? `تم حفظ التعديلات على «${savedTitle}» بنجاح.`
-          : `تم رفع وإضافة «${savedTitle}» للمكتبة بنجاح.`
+          ? `تم تحديث «${savedTitle}».`
+          : `تمت إضافة «${savedTitle}» للمكتبة.`
       );
       closeEditor();
       await loadSkills();
@@ -503,39 +608,10 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
     }
   };
 
-  const handleAdminDownload = async (id: string) => {
-    setLoadError(null);
-    try {
-      const res = await fetch('/api/admin-skills', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ action: 'sign_download', id }),
-      });
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        downloadUrl?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok || !data.downloadUrl) {
-        setLoadError(data.error || 'تعذّر تحميل الملف من Cloudflare R2.');
-        return;
-      }
-      window.location.href = data.downloadUrl;
-    } catch {
-      setLoadError('حصل خطأ أثناء تجهيز رابط التحميل.');
-    }
-  };
-
   const handleDelete = async (id: string, title: string) => {
     setBusyDeleteId(id);
     setStatusNotice(null);
+    setLoadError(null);
     try {
       const res = await fetch('/api/admin-skills', {
         method: 'POST',
@@ -551,97 +627,114 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         return;
       }
 
-      if (res.ok) {
-        setConfirmDeleteId(null);
-        if (form.originalId === id) {
-          closeEditor();
-        }
-        setStatusNotice(`تم حذف «${title}» من المكتبة.`);
-        await loadSkills();
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setLoadError(data.error || 'تعذّر حذف المهارة.');
+        return;
       }
+
+      setConfirmDeleteId(null);
+      if (form.originalId === id) {
+        closeEditor();
+      }
+      setStatusNotice(`تم حذف «${title}».`);
+      await loadSkills();
     } finally {
       setBusyDeleteId(null);
     }
   };
 
   return (
-    <section className="admin-panel">
-      <div className="admin-panel-head admin-panel-head-row">
-        <div>
+    <section
+      className={`adm-panel ${isDragging && !editorOpen ? 'is-drop-active' : ''}`}
+      onDragOver={!editorOpen ? handleDragOver : undefined}
+      onDragLeave={!editorOpen ? handleDragLeave : undefined}
+      onDrop={!editorOpen ? (e) => handleDropFile(e, true) : undefined}
+    >
+      <div className="adm-panel-bar">
+        <div className="adm-panel-title-group">
           <h2>المهارات والملفات</h2>
-          <p>اسحب الملف هنا عشان ترفعه لـ Cloudflare R2 وتتحفظ بياناته في D1 فوراً، أو عدّل على المرفوع بالفعل.</p>
+          <p className="adm-panel-sub">
+            {items.length} مهارة · {downloadableItems.length} جاهزة للتنزيل من R2
+          </p>
         </div>
 
-        {!editorOpen && (
-          <button type="button" onClick={openNewEditor} className="btn-secondary btn-sm">
-            + إضافة بدون ملف
-          </button>
-        )}
+        <div className="adm-panel-actions">
+          {downloadableItems.length > 1 && (
+            <button
+              type="button"
+              disabled={Boolean(bulkProgress) || Boolean(downloadingId)}
+              onClick={() => void handleDownloadAll()}
+              className="adm-btn adm-btn-secondary"
+            >
+              <DownloadFileIcon size={15} />
+              <span>
+                {bulkProgress
+                  ? `جاري التنزيل (${bulkProgress.current}/${bulkProgress.total})...`
+                  : `تنزيل الكل (${downloadableItems.length})`}
+              </span>
+            </button>
+          )}
+
+          {!editorOpen && (
+            <button type="button" onClick={openNewEditor} className="adm-btn adm-btn-primary">
+              <PlusIcon size={15} />
+              <span>رفع مهارة</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {statusNotice && (
-        <div className="admin-skill-notice" role="status">
-          <CheckIcon size={16} />
-          <span>{statusNotice}</span>
+        <div style={{ padding: '12px 20px 0' }}>
+          <div className="adm-alert adm-alert-success" role="status">
+            <span className="adm-alert-inner">
+              <CheckIcon size={15} />
+              <span>{statusNotice}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              className="adm-icon-btn"
+              aria-label="إغلاق التنبيه"
+            >
+              <CloseIcon size={14} />
+            </button>
+          </div>
         </div>
       )}
 
-      {loadError && <p className="verify-error-text">{loadError}</p>}
-
-      {/* Always-Ready Drag & Drop Quick-Upload Zone when editor is closed */}
-      {!editorOpen && (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => quickFileInputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              quickFileInputRef.current?.click();
-            }
-          }}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={(e) => handleDropFile(e, true)}
-          className={`admin-dropzone ${isDragging ? 'is-dragging' : ''}`}
-        >
-          <input
-            ref={quickFileInputRef}
-            type="file"
-            accept={ACCEPTED_EXTENSIONS}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) applyPickedFile(file, true);
-              e.target.value = '';
-            }}
-            className="sr-only-input"
-          />
-          <span className="admin-dropzone-icon" aria-hidden="true">
-            <UploadIcon size={22} />
-          </span>
-          <strong>
-            {isDragging ? 'سيب الملف هنا عشان يترفع فوراً' : 'اسحب ملف المهارة أو البرومبت هنا — أو اضغط للاختيار'}
-          </strong>
-          <span>يدعم .skill و .md و .txt و .json و .zip و .pdf حتى 50MB</span>
+      {loadError && (
+        <div style={{ padding: '12px 20px 0' }}>
+          <div className="adm-alert adm-alert-error" role="alert">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => setLoadError(null)}
+              className="adm-icon-btn"
+              aria-label="إغلاق التنبيه"
+            >
+              <CloseIcon size={14} />
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Ultra-Simple 4-Step Create / Edit Form */}
+      {/* Inline Upload / Edit Form */}
       {editorOpen && (
-        <form ref={editorRef} onSubmit={handleSave} className="admin-skill-editor">
-          <div className="admin-skill-editor-head">
-            <h3>{form.originalId ? `تعديل: ${form.title}` : 'إضافة ملف جديد للمكتبة'}</h3>
+        <form ref={editorRef} onSubmit={handleSave} className="adm-editor">
+          <div className="adm-editor-head">
+            <h3>{form.originalId ? `تعديل: ${form.title}` : 'إضافة مهارة جديدة'}</h3>
             <button
               type="button"
               onClick={closeEditor}
-              className="notion-close-btn"
+              className="adm-icon-btn"
               aria-label="إغلاق"
             >
-              <CloseIcon size={17} />
+              <CloseIcon size={16} />
             </button>
           </div>
 
-          {/* 1. Drag & Drop File Box */}
           <div
             role="button"
             tabIndex={0}
@@ -655,7 +748,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={(e) => handleDropFile(e, false)}
-            className={`admin-dropzone admin-dropzone-compact ${isDragging ? 'is-dragging' : ''} ${
+            className={`adm-dropzone ${isDragging ? 'is-dragging' : ''} ${
               selectedFile || form.existingStoragePath ? 'has-file' : ''
             }`}
           >
@@ -672,11 +765,11 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
             />
 
             {selectedFile ? (
-              <div className="admin-dropzone-file-row">
-                <span className="admin-dropzone-file-meta">
-                  <CheckIcon size={16} />
+              <>
+                <span className="adm-dropzone-info">
+                  <CheckIcon size={15} />
                   <code dir="ltr">{selectedFile.name}</code>
-                  <small>{formatFileSize(selectedFile.size)}</small>
+                  <span>({formatFileSize(selectedFile.size)})</span>
                 </span>
                 <button
                   type="button"
@@ -684,76 +777,52 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                     e.stopPropagation();
                     setSelectedFile(null);
                   }}
-                  className="admin-dropzone-clear"
+                  className="adm-btn adm-btn-ghost"
                 >
-                  تغيير الملف
+                  تغيير
                 </button>
-              </div>
+              </>
             ) : form.existingStoragePath ? (
-              <div className="admin-dropzone-file-row">
-                <span className="admin-dropzone-file-meta">
-                  <DownloadFileIcon size={16} />
+              <>
+                <span className="adm-dropzone-info">
+                  <DownloadFileIcon size={15} />
                   <code dir="ltr">{form.fileName}</code>
-                  <small>مرفوع حالياً — اسحب ملف جديد لاستبداله</small>
+                  <span>· مرفوع على R2</span>
                 </span>
-                <span className="admin-dropzone-clear">استبدال</span>
-              </div>
+                <span className="adm-field-hint">اضغط أو اسحب ملف لاستبداله</span>
+              </>
             ) : (
-              <div className="admin-dropzone-inline">
-                <UploadIcon size={18} />
-                <span>
-                  {isDragging
-                    ? 'سيب الملف هنا...'
-                    : 'اسحب الملف هنا أو اضغط لاختيار ملف (.skill, .md, .txt, .zip, .pdf)'}
+              <>
+                <span className="adm-dropzone-info">
+                  <UploadIcon size={17} />
+                  <span>اسحب ملف المهارة هنا أو اضغط للاختيار</span>
                 </span>
-              </div>
+                <span className="adm-field-hint">.skill / .zip / .md حتى 50MB</span>
+              </>
             )}
           </div>
 
-          {/* 2. Asset Type Pills */}
-          <div className="admin-field">
-            <span>النوع</span>
-            <div className="admin-type-pills" role="radiogroup" aria-label="نوع المحتوى">
-              {SKILL_ITEM_TYPES.map((typeOpt) => {
-                const isSelected = form.itemType === typeOpt.id;
-                return (
-                  <button
-                    key={typeOpt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => setForm((prev) => ({ ...prev, itemType: typeOpt.id }))}
-                    className={`admin-type-pill ${isSelected ? 'is-active' : ''}`}
-                  >
-                    {typeOpt.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. Title + Category (1 single clean row) */}
-          <div className="admin-form-grid">
-            <label className="admin-field">
-              <span>الاسم</span>
+          <div className="adm-form-grid">
+            <label className="adm-field">
+              <span className="adm-field-label">الاسم</span>
               <input
                 type="text"
                 required
                 value={form.title}
                 onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="مثال: برومبت فيديوهات Veo 3 السينمائية"
-                className="admin-input"
+                placeholder="مثال: نبض — أخبار وتريندات"
+                className="adm-input"
               />
             </label>
 
-            <label className="admin-field">
-              <span>التصنيف</span>
+            <label className="adm-field">
+              <span className="adm-field-label">التصنيف</span>
               <select
                 value={form.category}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, category: e.target.value as SkillCategory }))
                 }
-                className="admin-input"
+                className="adm-input"
               >
                 {EDITABLE_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -762,102 +831,118 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                 ))}
               </select>
             </label>
+
+            <label className="adm-field adm-field-full">
+              <span className="adm-field-label">وصف مختصر</span>
+              <textarea
+                rows={2}
+                required
+                value={form.description}
+                onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                placeholder="سطر أو سطرين يوضحوا نتيجة المهارة..."
+                className="adm-textarea"
+              />
+            </label>
           </div>
 
-          {/* 4. One Simple Description Box */}
-          <label className="admin-field">
-            <span>وصف سريع (بيظهر على الكارت وجوا الصفحة)</span>
-            <textarea
-              rows={2}
-              required
-              value={form.description}
-              onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-              placeholder="اكتب في سطر أو سطرين المهارة أو البرومبت ده بيعمل إيه..."
-              className="admin-textarea"
-            />
-          </label>
-
-          {/* Optional Collapsible Advanced Settings */}
-          <div className="admin-advanced-wrap">
+          <div>
             <button
               type="button"
               onClick={() => setShowAdvanced((prev) => !prev)}
-              className="admin-advanced-toggle"
+              className="adm-advanced-btn"
               aria-expanded={showAdvanced}
             >
-              <span>إعدادات إضافية (اختياري)</span>
-              <ChevronDownIcon
-                size={16}
-                className={`admin-advanced-chevron ${showAdvanced ? 'is-open' : ''}`}
-              />
+              <span>خيارات إضافية (الحالة، النوع، الترتيب)</span>
+              <ChevronDownIcon size={15} className={`adm-chevron ${showAdvanced ? 'is-open' : ''}`} />
             </button>
 
             {showAdvanced && (
-              <div className="admin-advanced-body">
-                <div className="admin-form-grid">
-                  <label className="admin-field">
-                    <span>الحالة</span>
-                    <select
-                      value={form.status}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, status: e.target.value as SkillStatus }))
-                      }
-                      className="admin-input"
-                    >
-                      <option value="available">جاهزة للتحميل الآن</option>
-                      <option value="coming-soon">قريباً في المكتبة</option>
-                    </select>
-                  </label>
+              <div className="adm-form-grid" style={{ marginTop: 12 }}>
+                <label className="adm-field">
+                  <span className="adm-field-label">الحالة</span>
+                  <select
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, status: e.target.value as SkillStatus }))
+                    }
+                    className="adm-input"
+                  >
+                    <option value="available">جاهزة للتحميل</option>
+                    <option value="coming-soon">قريباً</option>
+                  </select>
+                </label>
 
-                  <label className="admin-field">
-                    <span>ترتيب الظهور في المكتبة</span>
-                    <select
-                      value={form.position}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, position: Number(e.target.value) || 1 }))
-                      }
-                      className="admin-input"
-                    >
-                      {positionOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+                <label className="adm-field">
+                  <span className="adm-field-label">النوع</span>
+                  <select
+                    value={form.itemType}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, itemType: e.target.value as SkillItemType }))
+                    }
+                    className="adm-input"
+                  >
+                    {SKILL_ITEM_TYPES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-                <label className="admin-field">
-                  <span>مثال للاستخدام (اختياري)</span>
+                <label className="adm-field">
+                  <span className="adm-field-label">الترتيب</span>
+                  <select
+                    value={form.position}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, position: Number(e.target.value) || 1 }))
+                    }
+                    className="adm-input"
+                  >
+                    {positionOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="adm-field">
+                  <span className="adm-field-label">مثال للاستخدام</span>
                   <input
                     type="text"
                     value={form.examplePrompt}
-                    onChange={(e) => setForm((prev) => ({ ...prev, examplePrompt: e.target.value }))}
-                    placeholder="مثال: اعملّي ستوري بورد لفيديو إعلان 15 ثانية..."
-                    className="admin-input"
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, examplePrompt: e.target.value }))
+                    }
+                    placeholder="مثال اختياري..."
+                    className="adm-input"
                   />
                 </label>
               </div>
             )}
           </div>
 
-          {saveError && <p className="verify-error-text">{saveError}</p>}
+          {saveError && (
+            <div className="adm-alert adm-alert-error" role="alert">
+              <span>{saveError}</span>
+            </div>
+          )}
 
-          <div className="admin-skill-editor-foot">
-            <button type="submit" disabled={saveBusy} className="btn-primary">
+          <div className="adm-editor-foot">
+            <button type="submit" disabled={saveBusy} className="adm-btn adm-btn-primary">
               <span>
                 {saveBusy
                   ? saveStage || 'جاري الحفظ...'
                   : form.originalId
                     ? 'حفظ التعديلات'
-                    : 'رفع وحفظ في المكتبة'}
+                    : 'رفع وحفظ'}
               </span>
             </button>
             <button
               type="button"
               disabled={saveBusy}
               onClick={closeEditor}
-              className="btn-secondary btn-sm"
+              className="adm-btn adm-btn-secondary"
             >
               إلغاء
             </button>
@@ -865,100 +950,152 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
         </form>
       )}
 
-      {/* Search & Type Filter Bar */}
-      <div className="admin-skills-toolbar">
-        <div className="admin-type-filter-row" role="tablist" aria-label="تصفية حسب النوع">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={typeFilter === 'all'}
-            onClick={() => setTypeFilter('all')}
-            className={`admin-mini-tab ${typeFilter === 'all' ? 'is-active' : ''}`}
-          >
-            الكل ({items.length})
-          </button>
-          {SKILL_ITEM_TYPES.map((typeOpt) => {
-            const count = items.filter((i) => (i.item_type || 'skill') === typeOpt.id).length;
-            return (
+      {/* Search & optional Type filter (only shown when meaningful) */}
+      {(items.length > 4 || distinctTypes.size > 1) && (
+        <div className="adm-subbar">
+          {distinctTypes.size > 1 ? (
+            <div className="adm-seg-group" role="tablist" aria-label="تصفية النوع">
               <button
-                key={typeOpt.id}
                 type="button"
                 role="tab"
-                aria-selected={typeFilter === typeOpt.id}
-                onClick={() => setTypeFilter(typeOpt.id)}
-                className={`admin-mini-tab ${typeFilter === typeOpt.id ? 'is-active' : ''}`}
+                aria-selected={typeFilter === 'all'}
+                onClick={() => setTypeFilter('all')}
+                className={`adm-seg-btn ${typeFilter === 'all' ? 'is-active' : ''}`}
               >
-                {typeOpt.shortLabel} ({count})
+                الكل ({items.length})
               </button>
-            );
-          })}
+              {SKILL_ITEM_TYPES.filter((t) => distinctTypes.has(t.id)).map((typeOpt) => {
+                const count = items.filter((i) => (i.item_type || 'skill') === typeOpt.id).length;
+                return (
+                  <button
+                    key={typeOpt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={typeFilter === typeOpt.id}
+                    onClick={() => setTypeFilter(typeOpt.id)}
+                    className={`adm-seg-btn ${typeFilter === typeOpt.id ? 'is-active' : ''}`}
+                  >
+                    {typeOpt.shortLabel} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="adm-panel-sub">
+              اسحب أي ملف <code dir="ltr" className="adm-mono">.skill</code> هنا للرفع السريع
+            </span>
+          )}
+
+          <label className="adm-search">
+            <SearchIcon size={15} className="adm-search-icon" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="بحث بالاسم أو الملف..."
+              className="adm-search-input"
+            />
+          </label>
         </div>
+      )}
 
-        <label className="library-search-box">
-          <SearchIcon size={15} className="library-search-icon" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث بالاسم أو الملف..."
-            className="library-search-input"
-          />
-        </label>
-      </div>
-
-      {/* Existing Skills / Prompts List */}
+      {/* Skills List */}
       {loading ? (
-        <p className="admin-empty-copy">جاري تحميل المكتبة من Cloudflare D1...</p>
+        <div className="adm-skeleton-list" aria-busy="true">
+          <div className="adm-skeleton-row" />
+          <div className="adm-skeleton-row" />
+          <div className="adm-skeleton-row" />
+        </div>
       ) : filteredItems.length === 0 ? (
-        <p className="admin-empty-copy">مفيش عناصر مطابقة حالياً — اسحب أي ملف فوق عشان تضيفه فوراً.</p>
+        <div className="adm-empty">
+          <p>مفيش مهارات مطابقة حالياً.</p>
+          {!editorOpen && (
+            <button type="button" onClick={openNewEditor} className="adm-btn adm-btn-secondary">
+              <PlusIcon size={14} />
+              <span>رفع أول مهارة</span>
+            </button>
+          )}
+        </div>
       ) : (
-        <ul className="admin-list">
+        <ul className="adm-list">
           {filteredItems.map((item, idx) => {
             const isConfirming = confirmDeleteId === item.id;
-            const hasUploadedFile = Boolean(item.storage_path);
-            const canDownload = Boolean(item.storage_path || item.file_name);
+            const isReadyOnR2 =
+              item.r2_exists !== undefined
+                ? item.r2_exists
+                : Boolean(item.storage_path || item.file_name);
+            const isDownloading = downloadingId === item.id;
+            const isDownloaded = downloadedId === item.id;
+
             return (
-              <li key={item.id} className="admin-list-row">
-                <div className="admin-list-main">
-                  <div className="admin-row-title-line">
-                    <strong>{item.title}</strong>
-                    <span className="admin-type-badge">
-                      {getSkillTypeLabel(item.item_type || 'skill')}
-                    </span>
+              <li key={item.id} className="adm-row">
+                <div className="adm-row-main">
+                  <div className="adm-row-head">
+                    <span className="adm-row-title">{item.title}</span>
                     <span
-                      className={`manifest-pill ${
-                        item.status === 'coming-soon' ? 'is-soon' : 'is-ready'
+                      className={`adm-pill ${
+                        item.status === 'coming-soon' ? 'adm-pill-muted' : 'adm-pill-ready'
                       }`}
                     >
-                      {item.status === 'coming-soon' ? 'قريب' : 'جاهزة'}
+                      {item.status === 'coming-soon' ? 'قريباً' : 'جاهزة'}
                     </span>
+                    {distinctTypes.size > 1 && (
+                      <span className="adm-skill-tag">
+                        {getSkillTypeLabel(item.item_type || 'skill')}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="admin-row-meta">
-                    <span>{item.category_label || 'فيديو ومحتوى بصري'}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className={hasUploadedFile ? 'admin-file-uploaded' : 'admin-file-missing'}>
-                      <DownloadFileIcon size={13} />
-                      <code dir="ltr">{item.file_name}</code>
-                      {hasUploadedFile ? ' (مرفوع على R2)' : ' (مسار افتراضي)'}
+                  <div className="adm-row-meta">
+                    <code dir="ltr" className="adm-mono">
+                      {item.file_name}
+                    </code>
+                    <span className="adm-meta-sep" aria-hidden="true">
+                      ·
                     </span>
+                    {isReadyOnR2 ? (
+                      <span className="adm-file-ok">
+                        R2
+                        {typeof item.file_size_bytes === 'number'
+                          ? ` · ${formatFileSize(item.file_size_bytes)}`
+                          : ''}
+                      </span>
+                    ) : (
+                      <span className="adm-file-missing">غير مرفوع على R2</span>
+                    )}
+                    {item.category_label && (
+                      <>
+                        <span className="adm-meta-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span>{item.category_label}</span>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                <div className="admin-list-actions">
-                  {canDownload && (
-                    <button
-                      type="button"
-                      onClick={() => void handleAdminDownload(item.id)}
-                      className="btn-secondary btn-sm"
-                    >
-                      تحميل
-                    </button>
-                  )}
+                <div className="adm-row-actions">
+                  <button
+                    type="button"
+                    disabled={!isReadyOnR2 || isDownloading || Boolean(bulkProgress)}
+                    onClick={() => void handleAdminDownload(item)}
+                    className="adm-btn adm-btn-soft"
+                    title={isReadyOnR2 ? `تنزيل ${item.file_name}` : 'ارفع الملف أولاً على R2'}
+                  >
+                    {isDownloaded ? <CheckIcon size={14} /> : <DownloadFileIcon size={15} />}
+                    <span>
+                      {isDownloading
+                        ? 'جاري التنزيل...'
+                        : isDownloaded
+                          ? 'تم التنزيل'
+                          : 'تنزيل'}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => openEditEditor(item, idx + 1)}
-                    className="btn-secondary btn-sm"
+                    className="adm-btn adm-btn-secondary"
                   >
                     تعديل
                   </button>
@@ -969,14 +1106,14 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                         type="button"
                         disabled={busyDeleteId === item.id}
                         onClick={() => void handleDelete(item.id, item.title)}
-                        className="btn-danger-sm"
+                        className="adm-btn adm-btn-danger"
                       >
-                        {busyDeleteId === item.id ? 'جاري الحذف...' : 'تأكيد الحذف'}
+                        {busyDeleteId === item.id ? 'جاري الحذف...' : 'تأكيد'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="btn-secondary btn-sm"
+                        className="adm-btn adm-btn-ghost"
                       >
                         تراجع
                       </button>
@@ -985,7 +1122,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(item.id)}
-                      className="btn-secondary btn-sm"
+                      className="adm-btn adm-btn-danger-ghost"
                     >
                       حذف
                     </button>

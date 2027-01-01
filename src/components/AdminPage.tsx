@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import '../styles/admin.css';
 import { getBundlePriceEgp, MAX_BUNDLE_SIZE, SITE_CONFIG } from '../config/site';
 import { buildBuyerCodeWhatsappUrl, compressReceiptImage } from '../lib/imageUpload';
 import {
@@ -8,19 +9,14 @@ import {
   CopyIcon,
   InstaPayLogo,
   LockIcon,
+  LogOutIcon,
+  RefreshIcon,
   SearchIcon,
   UnlockIcon,
   VodafoneCashLogo,
   WhatsAppIcon,
 } from './Icons';
-import { AdminSkillsTab } from './AdminSkillsTab';
-
-interface AdminSkillSummary {
-  id: string;
-  title: string;
-  short_title: string | null;
-  status: string;
-}
+import { AdminSkillsTab, type DbSkillRecord } from './AdminSkillsTab';
 
 interface PaymentRequestItem {
   id: string;
@@ -63,7 +59,8 @@ interface GeneratedResult {
   skillNames: string[];
 }
 
-type AdminTab = 'new' | 'requests' | 'buyers' | 'skills';
+type AdminTab = 'requests' | 'new' | 'buyers' | 'skills';
+type RequestFilter = 'pending' | 'all' | 'approved';
 
 const ADMIN_TOKEN_KEY = 'khatwa_admin_token_v1';
 
@@ -89,12 +86,15 @@ export const AdminPage: React.FC = () => {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  // Dashboard state
-  const [activeTab, setActiveTab] = useState<AdminTab>('new');
+  // Navigation & loaded data
+  const [activeTab, setActiveTab] = useState<AdminTab>('requests');
+  const [requestFilter, setRequestFilter] = useState<RequestFilter>('pending');
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
   const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
   const [buyers, setBuyers] = useState<BuyerItem[]>([]);
-  const [adminSkills, setAdminSkills] = useState<AdminSkillSummary[]>([]);
-  const [skillsCount, setSkillsCount] = useState<number | null>(null);
+  const [adminSkills, setAdminSkills] = useState<DbSkillRecord[]>([]);
   const [dataError, setDataError] = useState<string | null>(null);
   const [requestsError, setRequestsError] = useState<string | null>(null);
   const [buyersError, setBuyersError] = useState<string | null>(null);
@@ -102,7 +102,7 @@ export const AdminPage: React.FC = () => {
   const [pendingAssignments, setPendingAssignments] = useState<Record<string, string[]>>({});
   const [transferChecks, setTransferChecks] = useState<Record<string, boolean>>({});
 
-  // New transaction form state
+  // Quick activation form
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'vodafone_cash' | 'instapay'>('vodafone_cash');
@@ -115,8 +115,9 @@ export const AdminPage: React.FC = () => {
   const receiptInputRef = useRef<HTMLInputElement>(null);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Inline feedback & lightbox
   const [lastGenerated, setLastGenerated] = useState<GeneratedResult | null>(null);
-  const [showCodeModal, setShowCodeModal] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -124,16 +125,15 @@ export const AdminPage: React.FC = () => {
   const handleLogout = useCallback(() => {
     window.sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     setToken(null);
+    setInitialLoaded(false);
     setRequests([]);
     setBuyers([]);
     setAdminSkills([]);
-    setSkillsCount(null);
     setPendingAssignments({});
     setTransferChecks({});
     setManualTransferVerified(false);
     setSelectedSkillIds([]);
     setLastGenerated(null);
-    setShowCodeModal(false);
     setDataError(null);
     setRequestsError(null);
     setBuyersError(null);
@@ -141,8 +141,9 @@ export const AdminPage: React.FC = () => {
   }, []);
 
   const loadData = useCallback(
-    async (activeToken: string) => {
+    async (activeToken: string, isInitial = false) => {
       setDataError(null);
+      setRefreshing(true);
       try {
         const [actionsRes, skillsRes] = await Promise.all([
           fetch('/api/admin-actions', {
@@ -177,18 +178,25 @@ export const AdminPage: React.FC = () => {
         setRequests(nextReqs);
         setBuyers(data.buyers ?? []);
 
+        if (isInitial) {
+          const pendingCount = nextReqs.filter((r) => r.status === 'pending').length;
+          setRequestFilter(pendingCount > 0 ? 'pending' : 'all');
+          setInitialLoaded(true);
+        }
+
         if (skillsRes && skillsRes.ok) {
           const skillsData = (await skillsRes.json().catch(() => ({}))) as {
             ok?: boolean;
-            skills?: AdminSkillSummary[];
+            skills?: DbSkillRecord[];
           };
           if (skillsData.ok && Array.isArray(skillsData.skills)) {
             setAdminSkills(skillsData.skills);
-            setSkillsCount(skillsData.skills.length);
           }
         }
       } catch {
         setDataError('مفيش اتصال بالسيرفر حالياً.');
+      } finally {
+        setRefreshing(false);
       }
     },
     [handleLogout]
@@ -196,9 +204,18 @@ export const AdminPage: React.FC = () => {
 
   useEffect(() => {
     if (token) {
-      void loadData(token);
+      void loadData(token, !initialLoaded);
     }
-  }, [token, activeTab, loadData]);
+  }, [token, loadData, initialLoaded]);
+
+  useEffect(() => {
+    if (!lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxUrl(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxUrl]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,9 +251,7 @@ export const AdminPage: React.FC = () => {
     setReceiptBase64(null);
     setReceiptMime(null);
     setReceiptName(null);
-    if (!file) {
-      return;
-    }
+    if (!file) return;
     setCreateError(null);
     try {
       const compressed = await compressReceiptImage(file);
@@ -245,15 +260,20 @@ export const AdminPage: React.FC = () => {
       setReceiptName(file.name);
     } catch (err) {
       e.target.value = '';
-      setReceiptBase64(null);
-      setReceiptMime(null);
-      setReceiptName(null);
       setCreateError(err instanceof Error ? err.message : 'تعذّر قراءة الصورة.');
     }
   };
 
   const availableAdminSkills = useMemo(
     () => adminSkills.filter((s) => s.status === 'available'),
+    [adminSkills]
+  );
+
+  const downloadableSkillsCount = useMemo(
+    () =>
+      adminSkills.filter((s) =>
+        s.r2_exists !== undefined ? s.r2_exists : Boolean(s.storage_path || s.file_name)
+      ).length,
     [adminSkills]
   );
 
@@ -291,11 +311,11 @@ export const AdminPage: React.FC = () => {
     setCreateError(null);
 
     if (!manualAmount) {
-      setCreateError('اختار مهارة واحدة أو 4 مهارات قبل تسجيل المعاملة.');
+      setCreateError('اختار مهارة واحدة أو 4 مهارات أولاً.');
       return;
     }
     if (!manualTransferVerified) {
-      setCreateError('لازم تأكّد يدوي إن التحويل الفعلي وصل على المحفظة أو إنستا باي قبل التفعيل.');
+      setCreateError('أكّد وصول التحويل الفعلي قبل التفعيل.');
       return;
     }
 
@@ -346,6 +366,7 @@ export const AdminPage: React.FC = () => {
       const grantedNames =
         data.grantedSkillTitles ??
         selectedSkillIds.map((id) => skillNameById.get(id) || id);
+
       setLastGenerated({
         phone: data.buyer.phone,
         fullName: data.buyer.full_name,
@@ -354,7 +375,7 @@ export const AdminPage: React.FC = () => {
         grantedSkillNames: grantedNames,
         skillNames: ownedNames,
       });
-      setShowCodeModal(true);
+
       setFullName('');
       setPhone('');
       setSelectedSkillIds([]);
@@ -363,9 +384,7 @@ export const AdminPage: React.FC = () => {
       setReceiptBase64(null);
       setReceiptMime(null);
       setReceiptName(null);
-      if (receiptInputRef.current) {
-        receiptInputRef.current.value = '';
-      }
+      if (receiptInputRef.current) receiptInputRef.current.value = '';
       void loadData(token);
     } catch {
       setCreateError('حصل خطأ في الاتصال بالسيرفر.');
@@ -379,7 +398,7 @@ export const AdminPage: React.FC = () => {
     setRequestsError(null);
 
     if (!transferChecks[reqItem.id]) {
-      setRequestsError('أكّد يدوي الأول إنك راجعت وصول التحويل الفعلي والمبلغ مطابق قبل التفعيل.');
+      setRequestsError('علّم على تأكيد مراجعة التحويل قبل التفعيل.');
       return;
     }
 
@@ -387,8 +406,11 @@ export const AdminPage: React.FC = () => {
       ? pendingAssignments[reqItem.id] ?? []
       : undefined;
 
-    if (reqItem.needs_skill_assignment && (!assignedIds || assignedIds.length < 1 || assignedIds.length > 3)) {
-      setRequestsError('اختار من 1 إلى 3 مهارات متاحة للطلب القديم قبل الموافقة.');
+    if (
+      reqItem.needs_skill_assignment &&
+      (!assignedIds || assignedIds.length < 1 || assignedIds.length > 3)
+    ) {
+      setRequestsError('اختار من 1 إلى 3 مهارات للطلب القديم قبل الموافقة.');
       return;
     }
 
@@ -399,9 +421,7 @@ export const AdminPage: React.FC = () => {
         requestId: reqItem.id,
         transferVerified: true,
       };
-      if (assignedIds) {
-        payload.skillIds = assignedIds;
-      }
+      if (assignedIds) payload.skillIds = assignedIds;
 
       const res = await fetch('/api/admin-actions', {
         method: 'POST',
@@ -436,7 +456,10 @@ export const AdminPage: React.FC = () => {
         ownedIds.map((id) => skillNameById.get(id) || id);
       const grantedNames =
         data.grantedSkillTitles ??
-        (reqItem.skill_titles?.length ? reqItem.skill_titles : (assignedIds ?? []).map((id) => skillNameById.get(id) || id));
+        (reqItem.skill_titles?.length
+          ? reqItem.skill_titles
+          : (assignedIds ?? []).map((id) => skillNameById.get(id) || id));
+
       setLastGenerated({
         phone: data.buyer.phone,
         fullName: data.buyer.full_name,
@@ -445,6 +468,7 @@ export const AdminPage: React.FC = () => {
         grantedSkillNames: grantedNames,
         skillNames: ownedNames,
       });
+
       setPendingAssignments((prev) => {
         const next = { ...prev };
         delete next[reqItem.id];
@@ -455,7 +479,6 @@ export const AdminPage: React.FC = () => {
         delete next[reqItem.id];
         return next;
       });
-      setShowCodeModal(true);
       void loadData(token);
     } catch {
       setRequestsError('حصل خطأ في الاتصال بالسيرفر.');
@@ -529,18 +552,6 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!showCodeModal && !lightboxUrl) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowCodeModal(false);
-        setLightboxUrl(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showCodeModal, lightboxUrl]);
-
   const copyText = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
@@ -555,13 +566,19 @@ export const AdminPage: React.FC = () => {
       document.body.removeChild(ta);
     }
     setCopiedCode(code);
-    window.setTimeout(() => setCopiedCode(null), 2000);
+    window.setTimeout(() => setCopiedCode(null), 1800);
   };
 
   const pendingRequests = useMemo(
     () => requests.filter((r) => r.status === 'pending'),
     [requests]
   );
+
+  const visibleRequests = useMemo(() => {
+    if (requestFilter === 'pending') return pendingRequests;
+    if (requestFilter === 'approved') return requests.filter((r) => r.status === 'approved');
+    return requests;
+  }, [requests, pendingRequests, requestFilter]);
 
   const filteredBuyers = useMemo(() => {
     const q = buyerQuery.trim().toLowerCase();
@@ -579,46 +596,51 @@ export const AdminPage: React.FC = () => {
     [buyers]
   );
 
-  // 1) Password Gate
+  // 1) Clean Password Gate
   if (!token) {
     return (
-      <div className="admin-login-shell">
-        <div className="admin-login-box">
-          <div className="admin-login-brand">
+      <div className="adm-login-shell">
+        <div className="adm-login-card">
+          <div className="adm-login-head">
             <img
               src="/brand/brand-wordmark-light.png"
               alt={SITE_CONFIG.brandName}
-              width={116}
-              height={42}
+              width={96}
+              height={34}
+              className="adm-brand-logo"
             />
-            <h1>لوحة إدارة مهارات خطوة</h1>
-            <p>سجّل دخول بكلمة سر الإدارة لتسجيل المعاملات ومراجعة الإيصالات وتوليد أكواد التفعيل.</p>
+            <h1>لوحة الإدارة</h1>
+            <p>ادخل كلمة السر لإدارة الطلبات، العملاء، وتنزيل ملفات المهارات.</p>
           </div>
 
-          <form onSubmit={handleLogin} className="admin-form">
-            <label className="admin-field">
-              <span>كلمة سر الإدارة</span>
+          <form onSubmit={handleLogin} className="adm-form">
+            <label className="adm-field">
+              <span className="adm-field-label">كلمة السر</span>
               <input
                 type="password"
                 required
                 autoFocus
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="ادخل كلمة السر"
-                className="admin-input"
+                placeholder="••••••••"
+                className="adm-input"
               />
             </label>
 
-            {authError && <p className="verify-error-text">{authError}</p>}
+            {authError && (
+              <div className="adm-alert adm-alert-error" role="alert">
+                <span>{authError}</span>
+              </div>
+            )}
 
-            <button type="submit" disabled={authBusy} className="btn-primary">
-              <LockIcon size={16} />
-              <span>{authBusy ? 'جاري الدخول...' : 'دخول لوحة الإدارة'}</span>
+            <button type="submit" disabled={authBusy} className="adm-btn adm-btn-primary adm-btn-lg">
+              <LockIcon size={15} />
+              <span>{authBusy ? 'جاري الدخول...' : 'دخول'}</span>
             </button>
           </form>
 
-          <a href="/" className="admin-back-link">
-            <span>العودة لصفحة مهارات خطوة</span>
+          <a href="/" className="adm-back-link">
+            <span>العودة للمتجر</span>
             <ArrowIcon size={14} />
           </a>
         </div>
@@ -626,96 +648,132 @@ export const AdminPage: React.FC = () => {
     );
   }
 
-  // 2) Authenticated Admin Workspace
+  // 2) Authenticated Operate-Mode Dashboard
   return (
-    <div className="admin-shell">
-      <header className="admin-header">
-        <div className="container admin-header-inner">
-          <div className="admin-header-brand">
+    <div className="adm-shell">
+      <header className="adm-header">
+        <div className="adm-container adm-header-inner">
+          <div className="adm-brand">
             <a href="/" aria-label={SITE_CONFIG.brandName}>
               <img
                 src="/brand/brand-wordmark-light.png"
                 alt={SITE_CONFIG.brandName}
-                width={100}
-                height={36}
-                className="brand-wordmark"
+                width={88}
+                height={32}
+                className="adm-brand-logo"
               />
             </a>
-            <span className="admin-header-sep" aria-hidden="true">/</span>
-            <h1>إدارة المعاملات والمهارات</h1>
+            <span className="adm-brand-sep" aria-hidden="true">
+              /
+            </span>
+            <h1>لوحة الإدارة</h1>
           </div>
 
-          <div className="admin-header-actions">
-            <a
-              href="https://dash.cloudflare.com/eb7949b8d69d73585a58085dc587c3d9/workers/d1/databases/c6f719ec-ffde-4536-8046-7fbdac545cb5"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary btn-sm"
-            >
-              قاعدة البيانات D1
+          <div className="adm-header-actions">
+            <a href="/" className="adm-btn adm-btn-ghost">
+              المتجر
             </a>
-            <a
-              href="https://dash.cloudflare.com/eb7949b8d69d73585a58085dc587c3d9/r2/default/buckets/khatwa-skills-assets"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary btn-sm"
+            <button
+              type="button"
+              onClick={() => void loadData(token)}
+              disabled={refreshing}
+              className="adm-btn adm-btn-ghost"
+              title="تحديث البيانات"
             >
-              ملفات R2
-            </a>
-            <button type="button" onClick={handleLogout} className="btn-secondary btn-sm">
-              خروج
+              <RefreshIcon size={15} className={refreshing ? 'adm-spin' : undefined} />
+              <span>تحديث</span>
+            </button>
+            <button type="button" onClick={handleLogout} className="adm-btn adm-btn-secondary">
+              <LogOutIcon size={15} />
+              <span>خروج</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="container admin-main">
-        {/* Compact Summary Row */}
-        <div className="admin-stats-strip">
-          <div className="admin-stat-item">
-            <span>طلبات بانتظار المراجعة</span>
-            <strong>{pendingRequests.length}</strong>
-          </div>
-          <div className="admin-stat-item">
-            <span>العملاء المفعّلين</span>
-            <strong>{activeBuyerCount}</strong>
-          </div>
-          <div className="admin-stat-item">
-            <span>إجمالي المعاملات المسجّلة</span>
-            <strong>{requests.length}</strong>
-          </div>
+      <main className="adm-container adm-main">
+        {/* Clickable 3-Item Operational Summary Strip */}
+        <div className="adm-summary-strip" role="group" aria-label="ملخص سريع">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('requests');
+              if (pendingRequests.length > 0) setRequestFilter('pending');
+            }}
+            className={`adm-summary-btn ${activeTab === 'requests' ? 'is-current' : ''}`}
+          >
+            <span className="adm-summary-label">
+              {pendingRequests.length > 0 && <span className="adm-dot" aria-hidden="true" />}
+              <span>طلبات للمراجعة</span>
+            </span>
+            <strong className="adm-summary-value">{pendingRequests.length}</strong>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('buyers')}
+            className={`adm-summary-btn ${activeTab === 'buyers' ? 'is-current' : ''}`}
+          >
+            <span className="adm-summary-label">عملاء مفعّلين</span>
+            <strong className="adm-summary-value">{activeBuyerCount}</strong>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('skills')}
+            className={`adm-summary-btn ${activeTab === 'skills' ? 'is-current' : ''}`}
+          >
+            <span className="adm-summary-label">مهارات جاهزة للتنزيل</span>
+            <strong className="adm-summary-value">{downloadableSkillsCount}</strong>
+          </button>
         </div>
 
-        {/* Highlight Banner for Latest Generated Activation Code */}
+        {/* Inline Code Result Strip (replaces modal popup) */}
         {lastGenerated && (
-          <div className="admin-code-banner" role="status">
-            <div className="admin-code-banner-main">
-              <span className="notion-unlocked-tag">
-                <UnlockIcon size={15} />
+          <div className="adm-result-strip" role="status">
+            <div className="adm-result-body">
+              <span className="adm-result-title">
+                <UnlockIcon size={14} />
                 <span>
                   {lastGenerated.alreadyExisted
-                    ? 'العميل مفعّل بالفعل — ده نفس كوده الحالي'
-                    : 'تم تسجيل المعاملة وتوليد الكود بنجاح'}
+                    ? 'تمت إضافة المهارات لحساب العميل الحالي'
+                    : 'تم التفعيل وتوليد الكود'}
                 </span>
               </span>
-              <div className="admin-code-readout">
-                <code dir="ltr">{lastGenerated.accessCode}</code>
-                <span>
+              <div className="adm-result-code-row">
+                <code dir="ltr" className="adm-result-code">
+                  {lastGenerated.accessCode}
+                </code>
+                <span className="adm-result-buyer">
                   {lastGenerated.fullName ? `${lastGenerated.fullName} · ` : ''}
                   <span dir="ltr">{lastGenerated.phone}</span>
                 </span>
               </div>
+              {lastGenerated.grantedSkillNames.length > 0 && (
+                <div className="adm-skill-tags">
+                  {lastGenerated.grantedSkillNames.map((label, idx) => (
+                    <span key={`granted-${idx}`} className="adm-skill-tag">
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="admin-code-banner-actions">
+            <div className="adm-result-actions">
               <button
                 type="button"
                 onClick={() => void copyText(lastGenerated.accessCode)}
-                className="btn-secondary btn-sm"
+                className="adm-btn adm-btn-secondary"
               >
-                {copiedCode === lastGenerated.accessCode ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-                <span>{copiedCode === lastGenerated.accessCode ? 'اتنسخ الكود' : 'نسخ الكود'}</span>
+                {copiedCode === lastGenerated.accessCode ? (
+                  <CheckIcon size={14} />
+                ) : (
+                  <CopyIcon size={14} />
+                )}
+                <span>{copiedCode === lastGenerated.accessCode ? 'اتنسخ' : 'نسخ الكود'}</span>
               </button>
+
               <a
                 href={buildBuyerCodeWhatsappUrl(
                   lastGenerated.phone,
@@ -725,305 +783,234 @@ export const AdminPage: React.FC = () => {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-whatsapp-sm"
+                className="adm-btn adm-btn-whatsapp"
               >
-                <WhatsAppIcon size={16} variant="white" />
-                <span>ابعت الكود على واتساب</span>
+                <WhatsAppIcon size={15} variant="white" />
+                <span>إرسال واتساب</span>
               </a>
+
+              <button
+                type="button"
+                onClick={() => setLastGenerated(null)}
+                className="adm-icon-btn"
+                aria-label="إغلاق"
+              >
+                <CloseIcon size={15} />
+              </button>
             </div>
           </div>
         )}
 
-        {dataError && <p className="verify-error-text">{dataError}</p>}
+        {dataError && (
+          <div className="adm-alert adm-alert-error" role="alert">
+            <span>{dataError}</span>
+          </div>
+        )}
 
-        {/* Admin Navigation Tabs */}
-        <div className="library-filter-bar admin-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'new'}
-            onClick={() => setActiveTab('new')}
-            className={`library-filter-pill ${activeTab === 'new' ? 'is-active' : ''}`}
-          >
-            <span className="library-filter-label">
-              <span>رفع معاملة وتوليد كود</span>
-            </span>
-          </button>
+        {/* Primary Underline Tabs */}
+        <nav className="adm-tabs" role="tablist" aria-label="أقسام لوحة الإدارة">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'requests'}
             onClick={() => setActiveTab('requests')}
-            className={`library-filter-pill ${activeTab === 'requests' ? 'is-active' : ''}`}
+            className={`adm-tab ${activeTab === 'requests' ? 'is-active' : ''}`}
           >
-            <span className="library-filter-label">
-              <span>المعاملات والإيصالات</span>
-              <span className="library-filter-count">{pendingRequests.length}</span>
+            <span>الطلبات</span>
+            <span className={`adm-tab-count ${pendingRequests.length > 0 ? 'is-pending' : ''}`}>
+              {pendingRequests.length > 0 ? pendingRequests.length : requests.length}
             </span>
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'new'}
+            onClick={() => setActiveTab('new')}
+            className={`adm-tab ${activeTab === 'new' ? 'is-active' : ''}`}
+          >
+            <span>تفعيل سريع</span>
+          </button>
+
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'buyers'}
             onClick={() => setActiveTab('buyers')}
-            className={`library-filter-pill ${activeTab === 'buyers' ? 'is-active' : ''}`}
+            className={`adm-tab ${activeTab === 'buyers' ? 'is-active' : ''}`}
           >
-            <span className="library-filter-label">
-              <span>العملاء المفعّلين</span>
-              <span className="library-filter-count">{buyers.length}</span>
-            </span>
+            <span>العملاء</span>
+            <span className="adm-tab-count">{buyers.length}</span>
           </button>
+
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'skills'}
             onClick={() => setActiveTab('skills')}
-            className={`library-filter-pill ${activeTab === 'skills' ? 'is-active' : ''}`}
+            className={`adm-tab ${activeTab === 'skills' ? 'is-active' : ''}`}
           >
-            <span className="library-filter-label">
-              <span>المهارات والملفات</span>
-              {skillsCount !== null && <span className="library-filter-count">{skillsCount}</span>}
-            </span>
+            <span>المهارات</span>
+            <span className="adm-tab-count">{adminSkills.length}</span>
           </button>
-        </div>
+        </nav>
 
-        {/* TAB 1: Direct Transaction Upload (Name + Phone + Method + Receipt -> Instant Code) */}
-        {activeTab === 'new' && (
-          <section className="admin-panel">
-            <div className="admin-panel-head">
-              <h2>رفع معاملة جديدة وتوليد كود فوري</h2>
-              <p>اكتب اسم العميل ورقمه وارفع سكرين التحويل (اختياري) — الكود بيتولّد أوتوماتيك ويتحفظ في Cloudflare D1.</p>
-            </div>
-
-            <form onSubmit={handleCreateTransaction} className="admin-tx-form">
-              <div className="admin-form-grid">
-                <label className="admin-field">
-                  <span>اسم العميل</span>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="مثال: أحمد محمود"
-                    className="admin-input"
-                  />
-                </label>
-
-                <label className="admin-field">
-                  <span>رقم موبايل العميل</span>
-                  <input
-                    type="tel"
-                    dir="ltr"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="010XXXXXXXX"
-                    className="admin-input admin-input-mono"
-                  />
-                </label>
-
-                <div className="admin-field">
-                  <span>طريقة التحويل</span>
-                  <div className="admin-method-row">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('vodafone_cash')}
-                      className={`admin-method-btn ${paymentMethod === 'vodafone_cash' ? 'is-active' : ''}`}
-                    >
-                      <VodafoneCashLogo size={18} />
-                      <span>فودافون كاش</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('instapay')}
-                      className={`admin-method-btn ${paymentMethod === 'instapay' ? 'is-active' : ''}`}
-                    >
-                      <InstaPayLogo height={14} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="admin-field">
-                  <span>المبلغ التلقائي (ج.م)</span>
-                  <div className="admin-auto-price">
-                    {manualAmount ? `${manualAmount} ج.م` : 'اختار مهاراتك الأول'}
-                  </div>
-                </div>
-
-                <div className="admin-field admin-field-full">
-                  <span>اختار مهارة واحدة أو 4 مهارات ({selectedSkillIds.length} / {MAX_BUNDLE_SIZE})</span>
-                  <div className="admin-skill-picker">
-                    {availableAdminSkills.map((skill) => {
-                      const active = selectedSkillIds.includes(skill.id);
-                      const disabled = !active && selectedSkillIds.length >= MAX_BUNDLE_SIZE;
-                      return (
-                        <label
-                          key={skill.id}
-                          className={`admin-skill-chip ${active ? 'is-selected' : ''} ${
-                            disabled ? 'is-disabled' : ''
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            disabled={disabled}
-                            onChange={() => toggleManualSkill(skill.id)}
-                          />
-                          <span>{skill.short_title || skill.title}</span>
-                        </label>
-                      );
-                    })}
-                    {availableAdminSkills.length === 0 && (
-                      <small className="admin-file-note">مفيش مهارات متاحة محمّلة حالياً.</small>
-                    )}
-                  </div>
-                </div>
-
-                <label className="admin-field">
-                  <span>رقم العملية / ملاحظة (اختياري)</span>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={transferRef}
-                    onChange={(e) => setTransferRef(e.target.value)}
-                    placeholder="مثال: IPN-847291"
-                    className="admin-input admin-input-mono"
-                  />
-                </label>
-
-                <label className="admin-field">
-                  <span>صورة سكرين التحويل (اختياري)</span>
-                  <input
-                    ref={receiptInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleReceiptPick}
-                    className="admin-file-input"
-                  />
-                  {receiptName && <small className="admin-file-note">تم اختيار: {receiptName}</small>}
-                </label>
-                <label className="admin-verify-check admin-field-full">
-                  <input
-                    type="checkbox"
-                    checked={manualTransferVerified}
-                    onChange={(e) => setManualTransferVerified(e.target.checked)}
-                  />
-                  <span>
-                    أؤكد إني راجعت وصول التحويل الفعلي على المحفظة / إنستا باي
-                    {manualAmount ? ` والمبلغ مطابق (${manualAmount} ج.م)` : ''}.
-                  </span>
-                </label>
+        {/* TAB 1: Requests */}
+        {activeTab === 'requests' && (
+          <section className="adm-panel">
+            <div className="adm-panel-bar">
+              <div className="adm-panel-title-group">
+                <h2>طلبات التحويل</h2>
+                <p className="adm-panel-sub">
+                  {pendingRequests.length} بانتظار المراجعة · {requests.length} إجمالي
+                </p>
               </div>
 
-              {createError && <p className="verify-error-text">{createError}</p>}
-
-              <div className="admin-form-foot">
+              <div className="adm-seg-group" role="tablist" aria-label="حالة الطلب">
                 <button
-                  type="submit"
-                  disabled={createBusy || !manualAmount || !manualTransferVerified}
-                  className="btn-primary"
+                  type="button"
+                  role="tab"
+                  aria-selected={requestFilter === 'pending'}
+                  onClick={() => setRequestFilter('pending')}
+                  className={`adm-seg-btn ${requestFilter === 'pending' ? 'is-active' : ''}`}
                 >
-                  <UnlockIcon size={16} />
-                  <span>
-                    {createBusy
-                      ? 'جاري التسجيل وتوليد الكود...'
-                      : manualAmount
-                        ? `سجّل المعاملة وفعّل المهارات (${manualAmount} ج.م)`
-                        : 'اختار مهارة واحدة أو 4 مهارات'}
-                  </span>
+                  قيد المراجعة ({pendingRequests.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={requestFilter === 'all'}
+                  onClick={() => setRequestFilter('all')}
+                  className={`adm-seg-btn ${requestFilter === 'all' ? 'is-active' : ''}`}
+                >
+                  الكل ({requests.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={requestFilter === 'approved'}
+                  onClick={() => setRequestFilter('approved')}
+                  className={`adm-seg-btn ${requestFilter === 'approved' ? 'is-active' : ''}`}
+                >
+                  مفعّل ({requests.filter((r) => r.status === 'approved').length})
                 </button>
               </div>
-            </form>
-          </section>
-        )}
-
-        {/* TAB 2: Payment Requests & Uploaded Receipts */}
-        {activeTab === 'requests' && (
-          <section className="admin-panel">
-            <div className="admin-panel-head">
-              <h2>سجل المعاملات والإيصالات</h2>
-              <p>أي عميل بيرفع إيصاله من الموقع بيظهر هنا بحالة «قيد المراجعة» — لازم تتأكد من وصول التحويل الفعلي الأول وتعلّم على مربع التأكيد قبل تفعيل المهارات المختارة فقط.</p>
             </div>
 
-            {requestsError && <p className="verify-error-text">{requestsError}</p>}
+            {requestsError && (
+              <div style={{ padding: '12px 20px 0' }}>
+                <div className="adm-alert adm-alert-error" role="alert">
+                  <span>{requestsError}</span>
+                </div>
+              </div>
+            )}
 
-            {requests.length === 0 ? (
-              <p className="admin-empty-copy">مفيش معاملات متسجلة لسه.</p>
+            {!initialLoaded && refreshing ? (
+              <div className="adm-skeleton-list" aria-busy="true">
+                <div className="adm-skeleton-row" />
+                <div className="adm-skeleton-row" />
+                <div className="adm-skeleton-row" />
+              </div>
+            ) : visibleRequests.length === 0 ? (
+              <div className="adm-empty">
+                <p>
+                  {requestFilter === 'pending'
+                    ? 'مفيش طلبات جديدة منتظرة المراجعة.'
+                    : 'مفيش معاملات مسجّلة في الفلتر ده.'}
+                </p>
+                {requestFilter === 'pending' && requests.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRequestFilter('all')}
+                    className="adm-btn adm-btn-secondary"
+                  >
+                    عرض كل المعاملات ({requests.length})
+                  </button>
+                )}
+              </div>
             ) : (
-              <ul className="admin-list">
-                {requests.map((item) => {
+              <ul className="adm-list">
+                {visibleRequests.map((item) => {
                   const assignedIds = pendingAssignments[item.id] ?? [];
                   const isTransferVerified = Boolean(transferChecks[item.id]);
                   const approveDisabled =
                     busyRowId === item.id ||
                     !isTransferVerified ||
                     (item.needs_skill_assignment && assignedIds.length < 1);
-                  const waSkillNames = (item.skill_titles?.length ? item.skill_titles : item.skill_ids || []);
+                  const skillLabels = item.skill_titles?.length
+                    ? item.skill_titles
+                    : item.skill_ids || [];
 
                   return (
-                    <li key={item.id} className="admin-list-row">
-                      <div className="admin-list-main">
-                        <div className="admin-row-title-line">
-                          <strong>{item.buyer_name || 'بدون اسم'}</strong>
-                          <code dir="ltr">{item.phone}</code>
+                    <li key={item.id} className="adm-row">
+                      <div className="adm-row-main">
+                        <div className="adm-row-head">
+                          <span className="adm-row-title">{item.buyer_name || 'عميل'}</span>
+                          <code dir="ltr" className="adm-mono">
+                            {item.phone}
+                          </code>
                           <span
-                            className={`manifest-pill ${
+                            className={`adm-pill ${
                               item.status === 'approved'
-                                ? 'is-ready'
+                                ? 'adm-pill-ready'
                                 : item.status === 'pending'
-                                  ? 'is-soon'
-                                  : 'is-rejected'
+                                  ? 'adm-pill-pending'
+                                  : 'adm-pill-danger'
                             }`}
                           >
                             {item.status === 'approved'
-                              ? 'تم التفعيل'
+                              ? 'مفعّل'
                               : item.status === 'pending'
                                 ? 'قيد المراجعة'
                                 : 'مرفوض'}
                           </span>
                         </div>
 
-                        <div className="admin-row-meta">
+                        <div className="adm-row-meta">
                           <span>{item.payment_method === 'instapay' ? 'إنستا باي' : 'فودافون كاش'}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{item.amount_egp} ج.م</span>
+                          <span className="adm-meta-sep" aria-hidden="true">
+                            ·
+                          </span>
+                          <strong>{item.amount_egp} ج.م</strong>
                           {item.transfer_ref && (
                             <>
-                              <span aria-hidden="true">·</span>
-                              <code dir="ltr">{item.transfer_ref}</code>
+                              <span className="adm-meta-sep" aria-hidden="true">
+                                ·
+                              </span>
+                              <code dir="ltr" className="adm-mono">
+                                {item.transfer_ref}
+                              </code>
                             </>
                           )}
-                          <span aria-hidden="true">·</span>
+                          <span className="adm-meta-sep" aria-hidden="true">
+                            ·
+                          </span>
                           <span>{formatArabicDate(item.created_at)}</span>
                         </div>
 
-                        {item.skill_ids && item.skill_ids.length > 0 && (
-                          <div className="admin-chip-row">
-                            <span className="admin-chip-label">مهارات الطلب:</span>
-                            {(item.skill_titles?.length ? item.skill_titles : item.skill_ids).map(
-                              (label, idx) => (
-                                <span key={`${item.id}-${idx}`} className="admin-skill-badge">
-                                  {label}
-                                </span>
-                              )
-                            )}
+                        {skillLabels.length > 0 && (
+                          <div className="adm-skill-tags">
+                            {skillLabels.map((label, idx) => (
+                              <span key={`${item.id}-sk-${idx}`} className="adm-skill-tag">
+                                {label}
+                              </span>
+                            ))}
                           </div>
                         )}
 
                         {item.needs_skill_assignment && (
-                          <div className="admin-assign-box">
-                            <p className="admin-assign-note">
-                              طلب قديم بدون مهارات محددة — اختار 1 إلى 3 مهارات متاحة قبل الموافقة
-                              (المبلغ المسجل: {item.amount_egp} ج.م).
+                          <div className="adm-assign-box">
+                            <p className="adm-assign-note">
+                              طلب قديم — اختار 1 إلى 3 مهارات قبل التفعيل:
                             </p>
-                            <div className="admin-skill-picker">
+                            <div className="adm-chip-picker">
                               {availableAdminSkills.map((skill) => {
                                 const active = assignedIds.includes(skill.id);
                                 const disabled = !active && assignedIds.length >= 3;
                                 return (
                                   <label
                                     key={`${item.id}-${skill.id}`}
-                                    className={`admin-skill-chip ${active ? 'is-selected' : ''} ${
+                                    className={`adm-chip ${active ? 'is-selected' : ''} ${
                                       disabled ? 'is-disabled' : ''
                                     }`}
                                   >
@@ -1042,7 +1029,7 @@ export const AdminPage: React.FC = () => {
                         )}
 
                         {item.status === 'pending' && (
-                          <label className="admin-verify-check admin-verify-check-inline">
+                          <label className="adm-check-row adm-check-inline">
                             <input
                               type="checkbox"
                               checked={isTransferVerified}
@@ -1054,27 +1041,18 @@ export const AdminPage: React.FC = () => {
                                 }));
                               }}
                             />
-                            <span>
-                              أؤكد إني راجعت التحويل الفعلي والمبلغ مطابق ({item.amount_egp} ج.م) قبل التفعيل
-                            </span>
+                            <span>تأكدت من وصول {item.amount_egp} ج.م على المحفظة / إنستا باي</span>
                           </label>
-                        )}
-
-                        {item.access_code && (
-                          <div className="admin-row-code-line">
-                            <span>الكود:</span>
-                            <code dir="ltr">{item.access_code}</code>
-                          </div>
                         )}
                       </div>
 
-                      <div className="admin-list-actions">
+                      <div className="adm-row-actions">
                         {item.receipt_url && (
                           <button
                             type="button"
                             onClick={() => setLightboxUrl(item.receipt_url)}
-                            className="admin-receipt-thumb-btn"
-                            title="عرض صورة الإيصال"
+                            className="adm-receipt-btn"
+                            title="عرض الإيصال"
                           >
                             <img src={item.receipt_url} alt="إيصال التحويل" />
                           </button>
@@ -1086,39 +1064,50 @@ export const AdminPage: React.FC = () => {
                               type="button"
                               disabled={approveDisabled}
                               onClick={() => void handleApproveRequest(item)}
-                              className="btn-primary btn-sm"
+                              className="adm-btn adm-btn-primary"
                             >
-                              {busyRowId === item.id
-                                ? 'جاري التفعيل...'
-                                : item.needs_skill_assignment
-                                  ? 'تعيين وتفعيل'
-                                  : 'موافقة وتوليد كود'}
+                              {busyRowId === item.id ? 'جاري التفعيل...' : 'تفعيل'}
                             </button>
                             <button
                               type="button"
                               disabled={busyRowId === item.id}
                               onClick={() => void handleRejectRequest(item.id)}
-                              className="btn-secondary btn-sm"
+                              className="adm-btn adm-btn-danger-ghost"
                             >
                               رفض
                             </button>
                           </>
                         ) : (
                           item.access_code && (
-                            <a
-                              href={buildBuyerCodeWhatsappUrl(
-                                item.phone,
-                                item.access_code,
-                                item.buyer_name,
-                                waSkillNames
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-whatsapp-sm"
-                            >
-                              <WhatsAppIcon size={15} variant="white" />
-                              <span>واتساب</span>
-                            </a>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void copyText(item.access_code!)}
+                                className="adm-code-chip"
+                                title="نسخ الكود"
+                              >
+                                <span dir="ltr">{item.access_code}</span>
+                                {copiedCode === item.access_code ? (
+                                  <CheckIcon size={13} />
+                                ) : (
+                                  <CopyIcon size={13} />
+                                )}
+                              </button>
+                              <a
+                                href={buildBuyerCodeWhatsappUrl(
+                                  item.phone,
+                                  item.access_code,
+                                  item.buyer_name,
+                                  skillLabels
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="adm-btn adm-btn-whatsapp"
+                              >
+                                <WhatsAppIcon size={14} variant="white" />
+                                <span>واتساب</span>
+                              </a>
+                            </>
                           )
                         )}
                       </div>
@@ -1130,79 +1119,277 @@ export const AdminPage: React.FC = () => {
           </section>
         )}
 
-        {/* TAB 3: Active Buyers Directory */}
-        {activeTab === 'buyers' && (
-          <section className="admin-panel">
-            <div className="admin-panel-head admin-panel-head-row">
-              <div>
-                <h2>العملاء المفعّلين</h2>
-                <p>ابحث بالاسم أو الرقم أو كود التفعيل، أو أعد إرسال الكود على واتساب.</p>
+        {/* TAB 2: Quick Manual Activation */}
+        {activeTab === 'new' && (
+          <section className="adm-panel">
+            <div className="adm-panel-bar">
+              <div className="adm-panel-title-group">
+                <h2>تفعيل عميل جديد</h2>
+                <p className="adm-panel-sub">مهارة واحدة بـ 250 ج.م · 4 مهارات بـ 500 ج.م</p>
               </div>
-              <label className="library-search-box">
-                <SearchIcon size={15} className="library-search-icon" />
+            </div>
+
+            <form onSubmit={handleCreateTransaction} className="adm-panel-body">
+              <div className="adm-form-grid">
+                <label className="adm-field">
+                  <span className="adm-field-label">اسم العميل</span>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="أحمد محمود"
+                    className="adm-input"
+                  />
+                </label>
+
+                <label className="adm-field">
+                  <span className="adm-field-label">رقم الموبايل</span>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="010XXXXXXXX"
+                    className="adm-input adm-input-mono"
+                  />
+                </label>
+
+                <div className="adm-field">
+                  <span className="adm-field-label">طريقة التحويل</span>
+                  <div className="adm-method-row">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('vodafone_cash')}
+                      className={`adm-method-btn ${paymentMethod === 'vodafone_cash' ? 'is-active' : ''}`}
+                    >
+                      <VodafoneCashLogo size={17} />
+                      <span>فودافون كاش</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('instapay')}
+                      className={`adm-method-btn ${paymentMethod === 'instapay' ? 'is-active' : ''}`}
+                    >
+                      <InstaPayLogo height={13} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="adm-field">
+                  <span className="adm-field-label">الإجمالي</span>
+                  <div className="adm-price-box">
+                    <span>{manualAmount ? `${manualAmount} ج.م` : '—'}</span>
+                    <span className="adm-field-hint">
+                      {selectedSkillIds.length} / {MAX_BUNDLE_SIZE}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="adm-field adm-field-full">
+                  <span className="adm-field-label">
+                    <span>اختار المهارات (1 أو 4)</span>
+                    {selectedSkillIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSkillIds([])}
+                        className="adm-btn adm-btn-ghost"
+                        style={{ minHeight: 26, padding: '0 8px' }}
+                      >
+                        مسح الاختيار
+                      </button>
+                    )}
+                  </span>
+
+                  <div className="adm-chip-picker">
+                    {availableAdminSkills.map((skill) => {
+                      const active = selectedSkillIds.includes(skill.id);
+                      const disabled = !active && selectedSkillIds.length >= MAX_BUNDLE_SIZE;
+                      return (
+                        <label
+                          key={skill.id}
+                          className={`adm-chip ${active ? 'is-selected' : ''} ${
+                            disabled ? 'is-disabled' : ''
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            disabled={disabled}
+                            onChange={() => toggleManualSkill(skill.id)}
+                          />
+                          <span>{skill.short_title || skill.title}</span>
+                        </label>
+                      );
+                    })}
+                    {availableAdminSkills.length === 0 && (
+                      <span className="adm-panel-sub">مفيش مهارات متاحة حالياً.</span>
+                    )}
+                  </div>
+                </div>
+
+                <label className="adm-field">
+                  <span className="adm-field-label">
+                    <span>رقم العملية</span>
+                    <span className="adm-field-hint">اختياري</span>
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={transferRef}
+                    onChange={(e) => setTransferRef(e.target.value)}
+                    placeholder="IPN-847291"
+                    className="adm-input adm-input-mono"
+                  />
+                </label>
+
+                <label className="adm-field">
+                  <span className="adm-field-label">
+                    <span>صورة الإيصال</span>
+                    <span className="adm-field-hint">{receiptName || 'اختياري'}</span>
+                  </span>
+                  <input
+                    ref={receiptInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleReceiptPick}
+                    className="adm-file-input"
+                  />
+                </label>
+
+                <label className="adm-check-row adm-field-full">
+                  <input
+                    type="checkbox"
+                    checked={manualTransferVerified}
+                    onChange={(e) => setManualTransferVerified(e.target.checked)}
+                  />
+                  <span>
+                    تأكدت من وصول التحويل الفعلي
+                    {manualAmount ? ` (${manualAmount} ج.م)` : ''}.
+                  </span>
+                </label>
+              </div>
+
+              {createError && (
+                <div className="adm-alert adm-alert-error" role="alert">
+                  <span>{createError}</span>
+                </div>
+              )}
+
+              <div>
+                <button
+                  type="submit"
+                  disabled={createBusy || !manualAmount || !manualTransferVerified}
+                  className="adm-btn adm-btn-primary adm-btn-lg"
+                >
+                  <UnlockIcon size={15} />
+                  <span>
+                    {createBusy
+                      ? 'جاري التفعيل...'
+                      : manualAmount
+                        ? `تفعيل وتوليد الكود (${manualAmount} ج.م)`
+                        : 'اختار مهارة واحدة أو 4 مهارات'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {/* TAB 3: Buyers Directory */}
+        {activeTab === 'buyers' && (
+          <section className="adm-panel">
+            <div className="adm-panel-bar">
+              <div className="adm-panel-title-group">
+                <h2>العملاء</h2>
+                <p className="adm-panel-sub">
+                  {activeBuyerCount} مفعّل من إجمالي {buyers.length}
+                </p>
+              </div>
+
+              <label className="adm-search">
+                <SearchIcon size={15} className="adm-search-icon" />
                 <input
                   type="search"
                   value={buyerQuery}
                   onChange={(e) => setBuyerQuery(e.target.value)}
-                  placeholder="ابحث بالاسم أو الرقم أو الكود..."
-                  className="library-search-input"
+                  placeholder="بحث بالاسم أو الرقم أو الكود..."
+                  className="adm-search-input"
                 />
               </label>
             </div>
 
-            {buyersError && <p className="verify-error-text">{buyersError}</p>}
+            {buyersError && (
+              <div style={{ padding: '12px 20px 0' }}>
+                <div className="adm-alert adm-alert-error" role="alert">
+                  <span>{buyersError}</span>
+                </div>
+              </div>
+            )}
 
             {filteredBuyers.length === 0 ? (
-              <p className="admin-empty-copy">مفيش عملاء مطابقين حالياً.</p>
+              <div className="adm-empty">
+                <p>مفيش عملاء مطابقين حالياً.</p>
+              </div>
             ) : (
-              <ul className="admin-list">
+              <ul className="adm-list">
                 {filteredBuyers.map((buyer) => {
                   const ownedIds = buyer.owned_skill_ids || [];
                   const ownedNames =
                     buyer.owned_skill_titles && buyer.owned_skill_titles.length > 0
                       ? buyer.owned_skill_titles
                       : ownedIds.map((id) => skillNameById.get(id) || id);
+
                   return (
-                    <li key={buyer.id} className="admin-list-row">
-                      <div className="admin-list-main">
-                        <div className="admin-row-title-line">
-                          <strong>{buyer.full_name || 'عميل خطوة'}</strong>
-                          <code dir="ltr">{buyer.phone}</code>
+                    <li key={buyer.id} className="adm-row">
+                      <div className="adm-row-main">
+                        <div className="adm-row-head">
+                          <span className="adm-row-title">{buyer.full_name || 'عميل خطوة'}</span>
+                          <code dir="ltr" className="adm-mono">
+                            {buyer.phone}
+                          </code>
                           <span
-                            className={`manifest-pill ${
-                              buyer.status === 'active' ? 'is-ready' : 'is-rejected'
+                            className={`adm-pill ${
+                              buyer.status === 'active' ? 'adm-pill-ready' : 'adm-pill-danger'
                             }`}
                           >
                             {buyer.status === 'active' ? 'مفعّل' : 'موقوف'}
                           </span>
                         </div>
-                        <div className="admin-row-code-line">
-                          <code dir="ltr">{buyer.access_code}</code>
-                          <span aria-hidden="true">·</span>
-                          <span>تاريخ التفعيل: {formatArabicDate(buyer.created_at)}</span>
+
+                        <div className="adm-row-meta">
+                          <span>{formatArabicDate(buyer.created_at)}</span>
+                          <span className="adm-meta-sep" aria-hidden="true">
+                            ·
+                          </span>
+                          <span>{ownedNames.length} مهارات</span>
                         </div>
-                        <div className="admin-chip-row">
-                          <span className="admin-chip-label">المهارات ({ownedNames.length}):</span>
-                          {ownedNames.length > 0 ? (
-                            ownedNames.map((label, idx) => (
-                              <span key={`${buyer.id}-${idx}`} className="admin-skill-badge">
+
+                        {ownedNames.length > 0 && (
+                          <div className="adm-skill-tags">
+                            {ownedNames.map((label, idx) => (
+                              <span key={`${buyer.id}-${idx}`} className="adm-skill-tag">
                                 {label}
                               </span>
-                            ))
-                          ) : (
-                            <span className="admin-file-note">لا توجد مهارات مفعّلة</span>
-                          )}
-                        </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
-                      <div className="admin-list-actions">
+                      <div className="adm-row-actions">
                         <button
                           type="button"
                           onClick={() => void copyText(buyer.access_code)}
-                          className="btn-secondary btn-sm"
+                          className="adm-code-chip"
+                          title="نسخ الكود"
                         >
-                          {copiedCode === buyer.access_code ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                          <span>{copiedCode === buyer.access_code ? 'اتنسخ' : 'نسخ'}</span>
+                          <span dir="ltr">{buyer.access_code}</span>
+                          {copiedCode === buyer.access_code ? (
+                            <CheckIcon size={13} />
+                          ) : (
+                            <CopyIcon size={13} />
+                          )}
                         </button>
 
                         <a
@@ -1214,9 +1401,9 @@ export const AdminPage: React.FC = () => {
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn-whatsapp-sm"
+                          className="adm-btn adm-btn-whatsapp"
                         >
-                          <WhatsAppIcon size={15} variant="white" />
+                          <WhatsAppIcon size={14} variant="white" />
                           <span>واتساب</span>
                         </a>
 
@@ -1224,9 +1411,13 @@ export const AdminPage: React.FC = () => {
                           type="button"
                           disabled={busyRowId === buyer.id}
                           onClick={() => void handleToggleBuyer(buyer)}
-                          className="btn-secondary btn-sm"
+                          className={`adm-btn ${
+                            buyer.status === 'active'
+                              ? 'adm-btn-danger-ghost'
+                              : 'adm-btn-secondary'
+                          }`}
                         >
-                          {buyer.status === 'active' ? 'إيقاف' : 'إعادة تفعيل'}
+                          {buyer.status === 'active' ? 'إيقاف' : 'تفعيل'}
                         </button>
                       </div>
                     </li>
@@ -1237,146 +1428,55 @@ export const AdminPage: React.FC = () => {
           </section>
         )}
 
-        {/* TAB 4: Skills, Prompts & Video/Visual AI Assets Manager */}
+        {/* TAB 4: Skills & Self-Download */}
         {activeTab === 'skills' && (
           <AdminSkillsTab
             token={token}
             onUnauthorized={handleLogout}
-            onCountChange={setSkillsCount}
+            onSkillsLoaded={setAdminSkills}
           />
         )}
       </main>
 
-      {/* Generated Activation Code Confirmation Modal */}
-      {showCodeModal && lastGenerated && (
-        <div
-          className="notion-backdrop"
-          role="presentation"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowCodeModal(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="generated-code-modal-title"
-            className="admin-code-modal"
-          >
-            <div className="admin-code-modal-top">
-              <span className="admin-code-modal-badge" aria-hidden="true">
-                <CheckIcon size={20} />
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowCodeModal(false)}
-                className="notion-close-btn"
-                aria-label="إغلاق"
-              >
-                <CloseIcon size={18} />
-              </button>
-            </div>
-
-            <div className="admin-code-modal-copy">
-              <h2 id="generated-code-modal-title">
-                {lastGenerated.alreadyExisted
-                  ? 'تم إضافة المهارات لحساب العميل الحالي'
-                  : 'تم توليد الكود وتفعيل المهارات'}
-              </h2>
-              <p>
-                {lastGenerated.fullName ? `${lastGenerated.fullName} · ` : ''}
-                <span dir="ltr">{lastGenerated.phone}</span>
-              </p>
-              {lastGenerated.grantedSkillNames.length > 0 && (
-                <div className="admin-chip-row admin-chip-row-center">
-                  <span className="admin-chip-label">
-                    {lastGenerated.alreadyExisted ? 'المضافة في الطلب ده:' : 'المهارات المفعّلة:'}
-                  </span>
-                  {lastGenerated.grantedSkillNames.map((label, idx) => (
-                    <span key={`modal-granted-${idx}`} className="admin-skill-badge">
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {lastGenerated.alreadyExisted && lastGenerated.skillNames.length > 0 && (
-                <div className="admin-chip-row admin-chip-row-center">
-                  <span className="admin-chip-label">كل المهارات عند العميل:</span>
-                  {lastGenerated.skillNames.map((label, idx) => (
-                    <span key={`modal-skill-${idx}`} className="admin-skill-badge">
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="admin-code-modal-box">
-              <span className="admin-code-modal-label">كود التفعيل الخاص بالعميل</span>
-              <code className="admin-code-modal-value" dir="ltr">
-                {lastGenerated.accessCode}
-              </code>
-            </div>
-
-            <div className="admin-code-modal-actions">
-              <button
-                type="button"
-                onClick={() => void copyText(lastGenerated.accessCode)}
-                className="btn-primary"
-              >
-                {copiedCode === lastGenerated.accessCode ? (
-                  <CheckIcon size={17} />
-                ) : (
-                  <CopyIcon size={17} />
-                )}
-                <span>
-                  {copiedCode === lastGenerated.accessCode ? 'تم نسخ الكود بنجاح' : 'نسخ الكود'}
-                </span>
-              </button>
-
-              <a
-                href={buildBuyerCodeWhatsappUrl(
-                  lastGenerated.phone,
-                  lastGenerated.accessCode,
-                  lastGenerated.fullName,
-                  lastGenerated.skillNames
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-whatsapp-full"
-              >
-                <WhatsAppIcon size={18} variant="white" />
-                <span>ابعت الكود للعميل على واتساب</span>
-              </a>
-
-              <button
-                type="button"
-                onClick={() => setShowCodeModal(false)}
-                className="btn-secondary btn-sm"
-              >
-                إغلاق
-              </button>
-            </div>
+      <footer className="adm-footer">
+        <div className="adm-container adm-footer-inner">
+          <span>مهارات خطوة · Cloudflare Pages + D1 + R2</span>
+          <div className="adm-footer-links">
+            <a
+              href="https://dash.cloudflare.com/eb7949b8d69d73585a58085dc587c3d9/workers/d1/databases/c6f719ec-ffde-4536-8046-7fbdac545cb5"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              قاعدة البيانات D1
+            </a>
+            <a
+              href="https://dash.cloudflare.com/eb7949b8d69d73585a58085dc587c3d9/r2/default/buckets/khatwa-skills-assets"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              تخزين R2
+            </a>
           </div>
         </div>
-      )}
+      </footer>
 
-      {/* Receipt Lightbox */}
+      {/* Receipt Image Lightbox */}
       {lightboxUrl && (
         <div
-          className="notion-backdrop"
+          className="adm-lightbox-backdrop"
           role="presentation"
           onClick={(e) => {
             if (e.target === e.currentTarget) setLightboxUrl(null);
           }}
         >
-          <div className="admin-lightbox">
+          <div className="adm-lightbox-frame">
             <button
               type="button"
               onClick={() => setLightboxUrl(null)}
-              className="notion-close-btn admin-lightbox-close"
+              className="adm-lightbox-close"
               aria-label="إغلاق الصورة"
             >
-              <CloseIcon size={18} />
+              <CloseIcon size={17} />
             </button>
             <img src={lightboxUrl} alt="صورة إيصال التحويل" />
           </div>
