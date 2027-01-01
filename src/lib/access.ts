@@ -3,6 +3,7 @@ export interface BuyerAccessSession {
   phone: string;
   plan: string;
   fullName?: string | null;
+  ownedSkillIds: string[];
   verifiedAt: string;
 }
 
@@ -13,9 +14,18 @@ export function getSavedAccess(): BuyerAccessSession | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as BuyerAccessSession;
+    const parsed = JSON.parse(raw) as Partial<BuyerAccessSession>;
     if (!parsed?.token || !parsed?.phone) return null;
-    return parsed;
+    return {
+      token: parsed.token,
+      phone: parsed.phone,
+      plan: parsed.plan || 'selected-skills',
+      fullName: parsed.fullName ?? null,
+      ownedSkillIds: Array.isArray(parsed.ownedSkillIds)
+        ? parsed.ownedSkillIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      verifiedAt: parsed.verifiedAt || new Date().toISOString(),
+    };
   } catch {
     return null;
   }
@@ -52,7 +62,12 @@ export async function verifyBuyerAccess(
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       token?: string;
-      buyer?: { phone: string; plan: string; fullName?: string | null };
+      buyer?: {
+        phone: string;
+        plan: string;
+        fullName?: string | null;
+        ownedSkillIds?: string[];
+      };
       error?: string;
     };
 
@@ -68,6 +83,9 @@ export async function verifyBuyerAccess(
       phone: data.buyer.phone,
       plan: data.buyer.plan,
       fullName: data.buyer.fullName ?? null,
+      ownedSkillIds: Array.isArray(data.buyer.ownedSkillIds)
+        ? data.buyer.ownedSkillIds
+        : [],
       verifiedAt: new Date().toISOString(),
     };
     saveAccess(session);
@@ -80,11 +98,62 @@ export async function verifyBuyerAccess(
   }
 }
 
+export async function refreshBuyerAccess(
+  current: BuyerAccessSession
+): Promise<{ ok: true; session: BuyerAccessSession } | { ok: false; revokedOrExpired: boolean }> {
+  try {
+    const res = await fetch('/api/verify-access', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${current.token}` },
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      clearAccess();
+      return { ok: false, revokedOrExpired: true };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      buyer?: {
+        phone: string;
+        plan: string;
+        fullName?: string | null;
+        ownedSkillIds?: string[];
+      };
+    };
+
+    if (!res.ok || !data.ok || !data.buyer) {
+      return { ok: false, revokedOrExpired: false };
+    }
+
+    const next: BuyerAccessSession = {
+      ...current,
+      phone: data.buyer.phone,
+      plan: data.buyer.plan,
+      fullName: data.buyer.fullName ?? current.fullName ?? null,
+      ownedSkillIds: Array.isArray(data.buyer.ownedSkillIds)
+        ? data.buyer.ownedSkillIds
+        : [],
+      verifiedAt: new Date().toISOString(),
+    };
+    if (getSavedAccess()?.token !== current.token) {
+      return { ok: false, revokedOrExpired: false };
+    }
+    saveAccess(next);
+    return { ok: true, session: next };
+  } catch {
+    return { ok: false, revokedOrExpired: false };
+  }
+}
+
 export async function requestSkillDownload(
   token: string,
   fileName: string,
   skillId?: string
-): Promise<{ ok: true; downloadUrl: string } | { ok: false; error: string; expired?: boolean }> {
+): Promise<
+  | { ok: true; downloadUrl: string }
+  | { ok: false; error: string; expired?: boolean; notEntitled?: boolean }
+> {
   try {
     const res = await fetch('/api/download-skill', {
       method: 'POST',
@@ -93,9 +162,18 @@ export async function requestSkillDownload(
     });
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
+      code?: string;
       downloadUrl?: string;
       error?: string;
     };
+
+    if (res.status === 403 && data.code === 'NOT_ENTITLED') {
+      return {
+        ok: false,
+        notEntitled: true,
+        error: data.error || 'المهارة دي مش ضمن باقتك الحالية.',
+      };
+    }
 
     if (res.status === 401 || res.status === 403) {
       clearAccess();

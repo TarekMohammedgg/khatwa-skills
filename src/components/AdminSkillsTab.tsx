@@ -805,7 +805,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                       className="admin-input"
                     >
                       <option value="available">جاهزة للتحميل الآن</option>
-                      <option value="coming-soon">قريب في الباقة</option>
+                      <option value="coming-soon">قريباً في المكتبة</option>
                     </select>
                   </label>
 
@@ -916,6 +916,7 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
           {filteredItems.map((item, idx) => {
             const isConfirming = confirmDeleteId === item.id;
             const hasUploadedFile = Boolean(item.storage_path);
+            const canDownload = Boolean(item.storage_path || item.file_name);
             return (
               <li key={item.id} className="admin-list-row">
                 <div className="admin-list-main">
@@ -939,13 +940,13 @@ export const AdminSkillsTab: React.FC<AdminSkillsTabProps> = ({
                     <span className={hasUploadedFile ? 'admin-file-uploaded' : 'admin-file-missing'}>
                       <DownloadFileIcon size={13} />
                       <code dir="ltr">{item.file_name}</code>
-                      {hasUploadedFile ? ' (مرفوع على R2)' : ' (بدون ملف)'}
+                      {hasUploadedFile ? ' (مرفوع على R2)' : ' (مسار افتراضي)'}
                     </span>
                   </div>
                 </div>
 
                 <div className="admin-list-actions">
-                  {hasUploadedFile && (
+                  {canDownload && (
                     <button
                       type="button"
                       onClick={() => void handleAdminDownload(item.id)}

@@ -1,3 +1,4 @@
+import { DEFAULT_LIVE_PRICING } from '../../src/config/site';
 import {
   formatDbSkillForApi,
   jsonResponse,
@@ -17,9 +18,13 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
 
     const skills = (results || []).map(formatDbSkillForApi);
     return jsonResponse(
-      { ok: true, skills },
+      {
+        ok: true,
+        skills,
+        pricing: DEFAULT_LIVE_PRICING,
+      },
       200,
-      { 'Cache-Control': 'public, max-age=15, stale-while-revalidate=60' }
+      { 'Cache-Control': 'no-cache' }
     );
   } catch {
     return jsonResponse({ ok: false, error: 'تعذّر تحميل المهارات حالياً.' }, 500);

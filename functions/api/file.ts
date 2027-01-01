@@ -1,6 +1,8 @@
 import {
+  getActiveBuyerSkillEntitlement,
   getTokenSecret,
   jsonResponse,
+  resolveSkillStorageKey,
   verifyScopedFileParams,
   type PagesContext,
 } from './_shared';
@@ -10,27 +12,82 @@ function sanitizeDownloadName(name: string, fallbackKey: string): string {
   return raw.replace(/[\r\n"\\;/]+/g, '_').slice(0, 140) || 'khatwa-skill.skill';
 }
 
-export async function onRequestGet(context: PagesContext): Promise<Response> {
-  const { BUCKET } = context.env;
+async function authorizeScopedFileRequest(
+  context: PagesContext
+): Promise<
+  | {
+      ok: true;
+      verified: {
+        purpose: 'download' | 'admin-download' | 'receipt';
+        key: string;
+        name: string;
+        buyerId: string;
+        skillId: string;
+      };
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const { DB, BUCKET } = context.env;
   const tokenSecret = getTokenSecret(context.env);
   if (!BUCKET || !tokenSecret) {
-    return jsonResponse({ ok: false, error: 'التخزين غير مضبوط حالياً.' }, 503);
+    return { ok: false, status: 503, error: 'التخزين غير مضبوط حالياً.' };
   }
 
   const url = new URL(context.request.url);
-  const verified = await verifyScopedFileParams(url, ['download', 'receipt'], tokenSecret);
+  const verified = await verifyScopedFileParams(
+    url,
+    ['download', 'admin-download', 'receipt'],
+    tokenSecret
+  );
   if (!verified) {
-    return jsonResponse({ ok: false, error: 'الرابط غير صالح أو انتهت صلاحيته.' }, 403);
+    return { ok: false, status: 403, error: 'الرابط غير صالح أو انتهت صلاحيته.' };
   }
 
-  if (verified.purpose === 'download' && !verified.key.startsWith('skills/')) {
-    return jsonResponse({ ok: false, error: 'مسار الملف غير مصرح به.' }, 403);
+  if (
+    (verified.purpose === 'download' || verified.purpose === 'admin-download') &&
+    !verified.key.startsWith('skills/')
+  ) {
+    return { ok: false, status: 403, error: 'مسار الملف غير مصرح به.' };
   }
   if (verified.purpose === 'receipt' && !verified.key.startsWith('receipts/')) {
-    return jsonResponse({ ok: false, error: 'مسار الإيصال غير مصرح به.' }, 403);
+    return { ok: false, status: 403, error: 'مسار الإيصال غير مصرح به.' };
   }
 
-  const object = await BUCKET.get(verified.key);
+  // Recheck live DB entitlement & active status (handles revoke or entitlement loss immediately).
+  if (verified.purpose === 'download') {
+    if (!DB) {
+      return { ok: false, status: 503, error: 'قاعدة البيانات غير متاحة حالياً.' };
+    }
+    const entitled = await getActiveBuyerSkillEntitlement(DB, verified.buyerId, verified.skillId);
+    if (!entitled) {
+      return { ok: false, status: 403, error: 'صلاحية تحميل المهارة غير مفعلة حالياً.' };
+    }
+    const expectedKey = resolveSkillStorageKey(entitled);
+    if (expectedKey !== verified.key) {
+      return { ok: false, status: 403, error: 'رابط الملف لم يعد مطابقاً للمهارة.' };
+    }
+  }
+
+  return {
+    ok: true,
+    verified: {
+      purpose: verified.purpose as 'download' | 'admin-download' | 'receipt',
+      key: verified.key,
+      name: verified.name,
+      buyerId: verified.buyerId,
+      skillId: verified.skillId,
+    },
+  };
+}
+
+export async function onRequestGet(context: PagesContext): Promise<Response> {
+  const auth = await authorizeScopedFileRequest(context);
+  if (!auth.ok) {
+    return jsonResponse({ ok: false, error: auth.error }, auth.status);
+  }
+
+  const { verified } = auth;
+  const object = await context.env.BUCKET.get(verified.key);
   if (!object) {
     return jsonResponse({ ok: false, error: 'الملف غير موجود.' }, 404);
   }
@@ -47,7 +104,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Content-Length', String(object.size));
 
-  if (verified.purpose === 'download') {
+  if (verified.purpose === 'download' || verified.purpose === 'admin-download') {
     const fileName = sanitizeDownloadName(verified.name, verified.key);
     headers.set('Content-Disposition', `attachment; filename="${fileName}"`);
   } else {
@@ -58,19 +115,12 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
 }
 
 export async function onRequestHead(context: PagesContext): Promise<Response> {
-  const { BUCKET } = context.env;
-  const tokenSecret = getTokenSecret(context.env);
-  if (!BUCKET || !tokenSecret) {
-    return new Response(null, { status: 503 });
+  const auth = await authorizeScopedFileRequest(context);
+  if (!auth.ok) {
+    return new Response(null, { status: auth.status });
   }
 
-  const url = new URL(context.request.url);
-  const verified = await verifyScopedFileParams(url, ['download', 'receipt'], tokenSecret);
-  if (!verified) {
-    return new Response(null, { status: 403 });
-  }
-
-  const head = await BUCKET.head(verified.key);
+  const head = await context.env.BUCKET.head(auth.verified.key);
   if (!head) {
     return new Response(null, { status: 404 });
   }

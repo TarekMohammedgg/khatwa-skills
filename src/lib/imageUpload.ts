@@ -52,12 +52,20 @@ export async function compressReceiptImage(file: File): Promise<CompressedReceip
   }
 }
 
-export function buildBuyerCodeWhatsappUrl(phone: string, accessCode: string, buyerName?: string | null): string {
+export function buildBuyerCodeWhatsappUrl(
+  phone: string,
+  accessCode: string,
+  buyerName?: string | null,
+  skillNames?: string[]
+): string {
   const digits = phone.replace(/\D/g, '');
   const intl = digits.startsWith('0') ? `2${digits}` : digits.startsWith('20') ? digits : `20${digits}`;
   const greeting = buyerName ? `أهلاً يا ${buyerName}` : 'أهلاً بيك';
   const siteOrigin =
     typeof window !== 'undefined' ? window.location.origin : 'https://khatwa-skills.pages.dev';
-  const msg = `${greeting}، تم تأكيد تحويلك وتفعيل باقة مهارات خطوة بنجاح.\n\nرقمك: ${phone}\nكود التفعيل: ${accessCode}\n\nافتح الموقع واضغط «دفعت قبل كده؟ فعّل بالكود» وهتلاقي كل المهارات مفتوحة للتحميل الفوري:\n${siteOrigin}/#skills`;
+  const cleanSkills = (skillNames || []).map((s) => s.trim()).filter(Boolean);
+  const skillsLine =
+    cleanSkills.length > 0 ? `\nالمهارات المفعّلة: ${cleanSkills.join('، ')}` : '';
+  const msg = `${greeting}، تم تأكيد تحويلك وتفعيل المهارات المختارة بنجاح.${skillsLine}\n\nرقمك: ${phone}\nكود التفعيل: ${accessCode}\n\nافتح الموقع واضغط «دفعت قبل كده؟ فعّل بالكود» لتحميل مهاراتك المفعّلة:\n${siteOrigin}/#skills`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
 }

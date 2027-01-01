@@ -1,3 +1,5 @@
+import { getBundlePriceEgp } from '../../src/config/site';
+
 // Shared helpers & minimal Cloudflare Workers/Pages types for Khatwa Skills Functions
 
 export interface D1PreparedStatement {
@@ -7,8 +9,14 @@ export interface D1PreparedStatement {
   run(): Promise<{ success: boolean; meta: Record<string, unknown> }>;
 }
 
+export interface D1BatchResult {
+  success?: boolean;
+  meta?: Record<string, unknown>;
+}
+
 export interface D1Database {
   prepare(query: string): D1PreparedStatement;
+  batch?(statements: D1PreparedStatement[]): Promise<D1BatchResult[]>;
 }
 
 export interface R2ObjectBody {
@@ -30,6 +38,12 @@ export interface R2Bucket {
 }
 
 export interface Env {
+  PAYMOB_HMAC_SECRET?: string;
+  PAYMOB_MODE?: string;
+  PAYMOB_INTEGRATION_IDS?: string;
+  PAYMOB_PUBLIC_KEY?: string;
+  PAYMOB_SECRET_KEY?: string;
+  CHECKOUT_ORIGIN?: string;
   DB: D1Database;
   BUCKET: R2Bucket;
   ADMIN_PASSWORD?: string;
@@ -145,6 +159,12 @@ export function normalizeEgyptPhone(raw: string): string {
   return digits;
 }
 
+const EGYPT_MOBILE_REGEX = /^01[0125]\d{8}$/;
+
+export function isValidEgyptPhone(normalizedPhone: string): boolean {
+  return EGYPT_MOBILE_REGEX.test(normalizedPhone);
+}
+
 export function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -258,14 +278,25 @@ export function getTokenSecret(env: Env): string | null {
   return env.ACCESS_TOKEN_SECRET || env.ADMIN_PASSWORD || null;
 }
 
+export type ScopedFilePurpose = 'download' | 'admin-download' | 'receipt' | 'upload';
+
 export async function signScopedFileUrl(
   origin: string,
-  params: { purpose: 'download' | 'receipt' | 'upload'; key: string; name?: string; ttlSeconds: number },
+  params: {
+    purpose: ScopedFilePurpose;
+    key: string;
+    name?: string;
+    ttlSeconds: number;
+    buyerId?: string;
+    skillId?: string;
+  },
   secret: string
 ): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + params.ttlSeconds;
   const name = params.name || '';
-  const canonical = `${params.purpose}:${params.key}:${name}:${exp}`;
+  const buyerId = params.buyerId || '';
+  const skillId = params.skillId || '';
+  const canonical = `${params.purpose}:${params.key}:${name}:${exp}:${buyerId}:${skillId}`;
   const sig = await signHmac(canonical, secret);
 
   const path = params.purpose === 'upload' ? '/api/admin-upload' : '/api/file';
@@ -276,17 +307,27 @@ export async function signScopedFileUrl(
     sig,
   });
   if (name) qs.set('name', name);
+  if (buyerId) qs.set('buyer', buyerId);
+  if (skillId) qs.set('skill', skillId);
   return `${origin}${path}?${qs.toString()}`;
 }
 
 export async function verifyScopedFileParams(
   url: URL,
-  expectedPurposes: Array<'download' | 'receipt' | 'upload'>,
+  expectedPurposes: ScopedFilePurpose[],
   secret: string
-): Promise<{ purpose: 'download' | 'receipt' | 'upload'; key: string; name: string } | null> {
-  const purpose = url.searchParams.get('purpose') as 'download' | 'receipt' | 'upload' | null;
+): Promise<{
+  purpose: ScopedFilePurpose;
+  key: string;
+  name: string;
+  buyerId: string;
+  skillId: string;
+} | null> {
+  const purpose = url.searchParams.get('purpose') as ScopedFilePurpose | null;
   const key = url.searchParams.get('key') || '';
   const name = url.searchParams.get('name') || '';
+  const buyerId = url.searchParams.get('buyer') || '';
+  const skillId = url.searchParams.get('skill') || '';
   const expStr = url.searchParams.get('exp') || '';
   const sig = url.searchParams.get('sig') || '';
 
@@ -294,12 +335,13 @@ export async function verifyScopedFileParams(
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return null;
   if (!isSafeR2Key(key)) return null;
+  if (purpose === 'download' && (!buyerId || !skillId)) return null;
 
-  const canonical = `${purpose}:${key}:${name}:${exp}`;
+  const canonical = `${purpose}:${key}:${name}:${exp}:${buyerId}:${skillId}`;
   const ok = await verifyHmac(canonical, sig, secret);
   if (!ok) return null;
 
-  return { purpose, key, name };
+  return { purpose, key, name, buyerId, skillId };
 }
 
 export function isSafeR2Key(key: string): boolean {
@@ -394,4 +436,324 @@ export function formatDbSkillForAdmin(row: DbSkillRow) {
     package_files: parseJsonStringArray(row.package_files),
     skill_md_preview: parseJsonStringArray(row.skill_md_preview),
   };
+}
+
+// Retired prices apply only to requests that were already waiting for approval.
+export function pendingRequestPrice(count: number): number | null {
+  if (count === 2) return 400;
+  if (count === 3) return 500;
+  return getBundlePriceEgp(count);
+}
+
+export async function runStatements(
+  db: D1Database,
+  statements: D1PreparedStatement[]
+): Promise<void> {
+  if (statements.length === 0) return;
+  if (typeof db.batch === 'function') {
+    await db.batch(statements);
+    return;
+  }
+  for (const stmt of statements) {
+    await stmt.run();
+  }
+}
+
+export function resolveSkillStorageKey(skill: {
+  file_name: string;
+  storage_path: string | null;
+}): string {
+  if (skill.storage_path) {
+    return skill.storage_path.startsWith('skills/')
+      ? skill.storage_path
+      : `skills/${skill.storage_path}`;
+  }
+  return skill.file_name ? `skills/${skill.file_name}` : '';
+}
+
+export async function validateAvailableSkillSelection(
+  db: D1Database,
+  rawSkillIds: unknown,
+  mode: 'new' | 'legacy-assignment' = 'new'
+): Promise<
+  | {
+      ok: true;
+      skillIds: string[];
+      skills: Array<{ id: string; title: string; short_title: string | null; file_name: string }>;
+      canonicalAmount: number;
+    }
+  | { ok: false; error: string; status: number }
+> {
+  const legacy = mode === 'legacy-assignment';
+  const count = Array.isArray(rawSkillIds) ? rawSkillIds.length : 0;
+  const canonicalAmount = legacy ? pendingRequestPrice(count) : getBundlePriceEgp(count);
+  if (!Array.isArray(rawSkillIds) || !canonicalAmount || (legacy && count > 3)) {
+    return {
+      ok: false,
+      error: legacy ? 'اختار المهارات المطابقة لسعر الطلب القديم.' : 'اختار مهارة واحدة أو 4 مهارات مختلفة.',
+      status: 400,
+    };
+  }
+
+  const trimmed = rawSkillIds.map((id) => (typeof id === 'string' ? id.trim() : ''));
+  if (trimmed.some((id) => !id)) {
+    return {
+      ok: false,
+      error: 'في مهارة غير صالحة في الاختيار.',
+      status: 400,
+    };
+  }
+
+  const uniqueIds = Array.from(new Set(trimmed));
+  if (uniqueIds.length !== trimmed.length) {
+    return {
+      ok: false,
+      error: 'مينفعش تختار نفس المهارة أكتر من مرة.',
+      status: 400,
+    };
+  }
+
+  const placeholders = uniqueIds.map((_, i) => `?${i + 1}`).join(', ');
+  const { results } = await db
+    .prepare(
+      `SELECT id, title, short_title, file_name, status
+       FROM skills
+       WHERE id IN (${placeholders})`
+    )
+    .bind(...uniqueIds)
+    .all<{ id: string; title: string; short_title: string | null; file_name: string; status: string }>();
+
+  const rows = results || [];
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+
+  for (const id of uniqueIds) {
+    const found = rowById.get(id);
+    if (!found) {
+      return {
+        ok: false,
+        error: 'في مهارة مختارة مش موجودة في الكتالوج.',
+        status: 400,
+      };
+    }
+    if (found.status !== 'available') {
+      return {
+        ok: false,
+        error: `المهارة «${found.short_title || found.title}» مش متاحة للشراء حالياً.`,
+        status: 400,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    skillIds: uniqueIds,
+    skills: uniqueIds.map((id) => {
+      const r = rowById.get(id)!;
+      return {
+        id: r.id,
+        title: r.title,
+        short_title: r.short_title,
+        file_name: r.file_name,
+      };
+    }),
+    canonicalAmount,
+  };
+}
+
+export async function getBuyerOwnedSkillIds(db: D1Database, buyerId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT bs.skill_id
+       FROM buyer_skills bs
+       JOIN skills s ON s.id = bs.skill_id
+       WHERE bs.buyer_id = ?1
+       ORDER BY s.sort_order ASC, bs.granted_at ASC`
+    )
+    .bind(buyerId)
+    .all<{ skill_id: string }>();
+
+  return (results || []).map((r) => r.skill_id);
+}
+
+export async function getActiveBuyerSkillEntitlement(
+  db: D1Database,
+  buyerId: string,
+  skillId: string
+): Promise<{ id: string; file_name: string; storage_path: string | null } | null> {
+  return db
+    .prepare(
+      `SELECT s.id, s.file_name, s.storage_path
+       FROM buyer_skills bs
+       JOIN buyers b ON b.id = bs.buyer_id
+       JOIN skills s ON s.id = bs.skill_id
+       WHERE bs.buyer_id = ?1
+         AND bs.skill_id = ?2
+         AND b.status = 'active'
+       LIMIT 1`
+    )
+    .bind(buyerId, skillId)
+    .first<{ id: string; file_name: string; storage_path: string | null }>();
+}
+
+const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
+const MAX_RECEIPT_BASE64_LENGTH = Math.ceil(MAX_RECEIPT_BYTES / 3) * 4;
+
+type ReceiptFormat = 'jpeg' | 'png' | 'webp';
+
+const RECEIPT_ALLOWED_MIMES: Record<string, { format: ReceiptFormat; mime: string; ext: string }> = {
+  'image/jpeg': { format: 'jpeg', mime: 'image/jpeg', ext: 'jpg' },
+  'image/jpg': { format: 'jpeg', mime: 'image/jpeg', ext: 'jpg' },
+  'image/png': { format: 'png', mime: 'image/png', ext: 'png' },
+  'image/webp': { format: 'webp', mime: 'image/webp', ext: 'webp' },
+};
+
+function detectReceiptFormat(bytes: Uint8Array): ReceiptFormat | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'jpeg';
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+export function validateReceiptPayload(
+  receiptBase64: unknown,
+  receiptMime: unknown,
+  options: { required: boolean }
+):
+  | { ok: true; receipt: { bytes: Uint8Array<ArrayBuffer>; mime: string; ext: string } | null }
+  | { ok: false; error: string; status: number } {
+  const rawInput = typeof receiptBase64 === 'string' ? receiptBase64 : '';
+  const hasBase64 = rawInput.trim().length > 0;
+  const hasMime = typeof receiptMime === 'string' && receiptMime.trim().length > 0;
+
+  if (!hasBase64 && !hasMime) {
+    if (options.required) {
+      return {
+        ok: false,
+        error: 'ارفع صورة سكرين شوت التحويل الأول.',
+        status: 400,
+      };
+    }
+    return { ok: true, receipt: null };
+  }
+
+  if (!hasBase64 || !hasMime) {
+    return {
+      ok: false,
+      error: 'بيانات صورة الإيصال غير مكتملة — اختار الصورة تاني.',
+      status: 400,
+    };
+  }
+
+  const declared = RECEIPT_ALLOWED_MIMES[String(receiptMime).trim().toLowerCase()];
+  if (!declared) {
+    return {
+      ok: false,
+      error: 'نوع الصورة غير مدعوم — ارفع JPG أو PNG أو WebP.',
+      status: 400,
+    };
+  }
+
+  const trimmedInput = rawInput.trim();
+  // Reject obviously oversized payloads before running regex cleanup or base64 decoding.
+  if (trimmedInput.length > MAX_RECEIPT_BASE64_LENGTH + 1024) {
+    return {
+      ok: false,
+      error: 'حجم صورة الإيصال غير صالح أو كبير جداً (الحد الأقصى 4MB).',
+      status: 400,
+    };
+  }
+
+  let base64Body = trimmedInput;
+  if (/^data:/i.test(trimmedInput)) {
+    const match = trimmedInput.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([\s\S]*)$/i);
+    if (!match) {
+      return {
+        ok: false,
+        error: 'صيغة صورة الإيصال غير صالحة — ارفع JPG أو PNG أو WebP.',
+        status: 400,
+      };
+    }
+    const prefixInfo = RECEIPT_ALLOWED_MIMES[match[1].toLowerCase()];
+    if (!prefixInfo || prefixInfo.format !== declared.format) {
+      return {
+        ok: false,
+        error: 'نوع صورة الإيصال غير مطابق لمحتوى الملف.',
+        status: 400,
+      };
+    }
+    base64Body = match[2];
+  }
+
+  const cleaned = base64Body.replace(/\s+/g, '');
+  if (cleaned.length === 0 || cleaned.length > MAX_RECEIPT_BASE64_LENGTH) {
+    return {
+      ok: false,
+      error: 'حجم صورة الإيصال غير صالح أو كبير جداً (الحد الأقصى 4MB).',
+      status: 400,
+    };
+  }
+
+  if (cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+    return {
+      ok: false,
+      error: 'تعذّر قراءة صورة الإيصال — ارفع صورة صالحة.',
+      status: 400,
+    };
+  }
+
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = decodeBase64ToBytes(cleaned);
+  } catch {
+    return {
+      ok: false,
+      error: 'تعذّر قراءة صورة الإيصال — ارفع صورة صالحة.',
+      status: 400,
+    };
+  }
+
+  if (bytes.length === 0 || bytes.length > MAX_RECEIPT_BYTES) {
+    return {
+      ok: false,
+      error: 'حجم صورة الإيصال غير صالح أو كبير جداً (الحد الأقصى 4MB).',
+      status: 400,
+    };
+  }
+
+  const detectedFormat = detectReceiptFormat(bytes);
+  if (!detectedFormat || detectedFormat !== declared.format) {
+    return {
+      ok: false,
+      error: 'ملف الإيصال مش صورة JPG أو PNG أو WebP حقيقية.',
+      status: 400,
+    };
+  }
+
+  return { ok: true, receipt: { bytes, mime: declared.mime, ext: declared.ext } };
 }

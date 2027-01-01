@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS buyers (
   phone TEXT NOT NULL,
   access_code TEXT NOT NULL UNIQUE,
   full_name TEXT,
-  plan TEXT NOT NULL DEFAULT 'full-pack',
+  plan TEXT NOT NULL DEFAULT 'selected-skills',
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -89,6 +89,39 @@ CREATE TABLE IF NOT EXISTS download_logs (
 CREATE INDEX IF NOT EXISTS download_logs_buyer_idx
   ON download_logs (buyer_id, downloaded_at DESC);
 
+CREATE TABLE IF NOT EXISTS payment_request_skills (
+  payment_request_id TEXT NOT NULL REFERENCES payment_requests(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE RESTRICT,
+  PRIMARY KEY (payment_request_id, skill_id)
+);
+
+CREATE INDEX IF NOT EXISTS payment_request_skills_skill_idx
+  ON payment_request_skills (skill_id);
+
+CREATE TABLE IF NOT EXISTS buyer_skills (
+  buyer_id TEXT NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE RESTRICT,
+  source_payment_id TEXT REFERENCES payment_requests(id) ON DELETE SET NULL,
+  grant_source TEXT NOT NULL DEFAULT 'payment'
+    CHECK (grant_source IN ('payment', 'grandfather')),
+  granted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (buyer_id, skill_id)
+);
+
+CREATE INDEX IF NOT EXISTS buyer_skills_skill_idx
+  ON buyer_skills (skill_id);
+
+CREATE TABLE IF NOT EXISTS entitlement_migrations (
+  name TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- Fresh schema starts past cutover ONLY when no buyers exist yet,
+-- so an existing DB is never skipped before migration 001 grandfathers active buyers.
+INSERT OR IGNORE INTO entitlement_migrations (name)
+SELECT '2026_cutover_grandfather_5_skills'
+WHERE NOT EXISTS (SELECT 1 FROM buyers);
+
 -- Seed the 3 ready skills matching src/config/skills.ts
 INSERT INTO skills (
   id, item_type, demo_variant, status, category, category_label,
@@ -119,8 +152,8 @@ INSERT INTO skills (
   '["مدخلاتك: فيديو أو فويس + سكريبت مكتوب + صورك أو لوجوك لو عندك","كولاج ورقي وهايلايت ودواير مرسومة بتتحرك مع الصوت","مقاس ريلز 9:16 افتراضيًا، واللون الأساسي قابل للتغيير","من غير After Effects ومن غير برنامج مونتاج — كتابة وتنفيذ بالكود"]',
   '["SKILL.md","scripts/render.py","scripts/cut_sheet.py","references/plan.md"]',
   '["name: akhbari-style","الاستايل الاخباري — news collage video, code only","1. اسأل عن الفيديو/الفويس والسكريبت والهدف واللون في رسالة واحدة","2. مشهد لكل جملة، عناصر بتظهر مع الصوت","3. عناوين قصيرة على قصاصات ورق وهايلايت على الكلمة المهمة"]',
-  '/videos/akhbari-style-demo.mp4',
-  '/videos/akhbari-style-poster.jpg',
+  '/videos/akhbari-style-demo.mp4?v=2',
+  '/videos/akhbari-style-poster.jpg?v=2',
   10
 ),
 (
@@ -218,3 +251,23 @@ ON CONFLICT(id) DO UPDATE SET
   sort_order = excluded.sort_order,
   storage_path = COALESCE(skills.storage_path, excluded.storage_path),
   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+
+-- Public catalog names and documentary edition
+UPDATE skills SET title='نبض — أخبار وتريندات', short_title='نبض', one_liner='لخّص اللي حصل في ريل سريع يبرز أهم معلومة.', summary='ابعت الخبر أو لقطتك. نبض بيرتّب الأحداث وبيعلّم على أهم جملة عشان المشاهد يفهم إيه اللي حصل.', demo_tagline='لخّص اللي حصل في ريل سريع يبرز أهم معلومة.' WHERE id='akhbari-style';
+UPDATE skills SET title='صفاء — شرح وتعليم', short_title='صفاء', one_liner='اشرح فكرة خطوة بخطوة بخلفية بيضا ورسوم بسيطة.', summary='ابدأ بسؤال جمهورك. صفاء بيقسّم الإجابة لمشاهد هادية، وكل مشهد بيركّز على نقطة واحدة.', demo_tagline='اشرح فكرة خطوة بخطوة بخلفية بيضا ورسوم بسيطة.' WHERE id='white-minimal-style';
+UPDATE skills SET title='إيقاع — مونتاج حركي', short_title='إيقاع', one_liner='حرّك الصور والكلمات على إيقاع الصوت في ريل سريع.', summary='ابعت فكرتك أو تسجيلك. إيقاع بيحرّك الصور والكلمات كل واحدة لوحدها، وبيظبط النقلات مع الصوت.', demo_tagline='حرّك الصور والكلمات على إيقاع الصوت في ريل سريع.' WHERE id='motion-collage-style';
+UPDATE skills SET title='قصاصة — إعلانات ومنتجات', short_title='قصاصة', one_liner='اعرض منتجك بقصاصات ورق متحركة وعلامات فرشة.', summary='ابدأ بصورة المنتج والميزة اللي عايز تبرزها. قصاصة بتعرضها في إعلان بتنيات ورق وعلامات مرسومة بإيد.', demo_tagline='اعرض منتجك بقصاصات ورق متحركة وعلامات فرشة.' WHERE id='paper-cut-reels';
+INSERT INTO skills (title, short_title, one_liner, summary, demo_tagline, id, file_name, storage_path, command, video_src, video_poster, sort_order, deliverable, demo_steps, example_prompt, highlights, package_files) VALUES ('أثر — قصص ووثائقيات', 'أثر', 'احكي القصة ورا الحدث بصور أرشيفية وجرايد متحركة.', 'ابدأ بحكاية أو سؤال زي «إزاي بدأت أول رحلة طيران؟». أثر بيرتّب الصور والوثائق في مشاهد تقدر تراجعها قبل إخراج الريل.', 'احكي القصة ورا الحدث بصور أرشيفية وجرايد متحركة.', 'vox-reel-studio', 'vox-reel-studio.skill', 'skills/vox-reel-studio.skill', '/vox-reel-studio', '/videos/athar-demo.mp4?v=2', '/videos/athar-poster.jpg?v=2', '50', 'ملف مهارة أثر', '["احكي فكرتك", "راجع المشاهد", "صدّر الريل"]', 'احكي قصة أول رحلة طيران في ريل وثائقي قصير.', '["جريدة متحركة", "مراجعة المشاهد قبل التصدير"]', '["SKILL.md", "scripts/render_reel.py"]') ON CONFLICT(id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS checkout_orders (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL UNIQUE,
+  mode TEXT NOT NULL CHECK(mode IN ('test','live')),
+  merchant TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  skills TEXT NOT NULL,
+  claim_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  paid_at TEXT,
+  provider_order TEXT UNIQUE
+);

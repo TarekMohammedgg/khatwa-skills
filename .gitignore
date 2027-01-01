@@ -7,13 +7,6 @@ dist-ssr/
 *.local
 *.tsbuildinfo
 
-# Impeccable local review & temp artifacts
-.impeccable/review/
-.impeccable/reference/
-.impeccable/config.local.json
-
-# Vercel local project link
-.vercel/
 
 # Editor & OS files
 .vscode/*
@@ -24,8 +17,6 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-.vercel
-supabase/.temp/
 .env
 .env.*
 
@@ -36,4 +27,8 @@ public/videos/*.jpg
 # Cloudflare Wrangler & Vercel redirect output
 .wrangler/
 vercel-redirect/
+
+# Local packaged paid .skill releases (keep out of public GitHub repo)
+skills/
+*.skill
 

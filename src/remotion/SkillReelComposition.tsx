@@ -467,7 +467,7 @@ export const SkillReelComposition: React.FC<SkillReelProps> = ({
                 })}
               </div>
               <div style={{ fontSize: 17, color: '#5eaf73', fontWeight: 700 }}>
-                هتتضافلك تلقائي في الباقة أول ما تنزل
+                متاحة للشراء المنفصل أول ما تنزل
               </div>
             </>
           )}

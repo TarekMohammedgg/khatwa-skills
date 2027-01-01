@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { SITE_CONFIG } from '../config/site';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getBundlePriceEgp, MAX_BUNDLE_SIZE, SITE_CONFIG } from '../config/site';
 import { buildBuyerCodeWhatsappUrl, compressReceiptImage } from '../lib/imageUpload';
 import {
   ArrowIcon,
@@ -15,6 +15,13 @@ import {
 } from './Icons';
 import { AdminSkillsTab } from './AdminSkillsTab';
 
+interface AdminSkillSummary {
+  id: string;
+  title: string;
+  short_title: string | null;
+  status: string;
+}
+
 interface PaymentRequestItem {
   id: string;
   buyer_name: string | null;
@@ -28,6 +35,9 @@ interface PaymentRequestItem {
   status: 'pending' | 'approved' | 'rejected';
   buyer_id: string | null;
   access_code: string | null;
+  skill_ids: string[];
+  skill_titles: string[];
+  needs_skill_assignment: boolean;
   created_at: string;
 }
 
@@ -38,6 +48,8 @@ interface BuyerItem {
   full_name: string | null;
   plan: string;
   status: 'active' | 'revoked';
+  owned_skill_ids: string[];
+  owned_skill_titles?: string[];
   created_at: string;
   last_verified_at: string | null;
 }
@@ -47,6 +59,8 @@ interface GeneratedResult {
   fullName: string | null;
   accessCode: string;
   alreadyExisted: boolean;
+  grantedSkillNames: string[];
+  skillNames: string[];
 }
 
 type AdminTab = 'new' | 'requests' | 'buyers' | 'skills';
@@ -79,19 +93,26 @@ export const AdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('new');
   const [requests, setRequests] = useState<PaymentRequestItem[]>([]);
   const [buyers, setBuyers] = useState<BuyerItem[]>([]);
+  const [adminSkills, setAdminSkills] = useState<AdminSkillSummary[]>([]);
   const [skillsCount, setSkillsCount] = useState<number | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
+  const [buyersError, setBuyersError] = useState<string | null>(null);
   const [buyerQuery, setBuyerQuery] = useState('');
+  const [pendingAssignments, setPendingAssignments] = useState<Record<string, string[]>>({});
+  const [transferChecks, setTransferChecks] = useState<Record<string, boolean>>({});
 
   // New transaction form state
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'vodafone_cash' | 'instapay'>('vodafone_cash');
-  const [amountEgp, setAmountEgp] = useState('250');
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
   const [transferRef, setTransferRef] = useState('');
+  const [manualTransferVerified, setManualTransferVerified] = useState(false);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [receiptMime, setReceiptMime] = useState<string | null>(null);
   const [receiptName, setReceiptName] = useState<string | null>(null);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [lastGenerated, setLastGenerated] = useState<GeneratedResult | null>(null);
@@ -105,9 +126,18 @@ export const AdminPage: React.FC = () => {
     setToken(null);
     setRequests([]);
     setBuyers([]);
+    setAdminSkills([]);
     setSkillsCount(null);
+    setPendingAssignments({});
+    setTransferChecks({});
+    setManualTransferVerified(false);
+    setSelectedSkillIds([]);
     setLastGenerated(null);
     setShowCodeModal(false);
+    setDataError(null);
+    setRequestsError(null);
+    setBuyersError(null);
+    setCreateError(null);
   }, []);
 
   const loadData = useCallback(
@@ -150,9 +180,10 @@ export const AdminPage: React.FC = () => {
         if (skillsRes && skillsRes.ok) {
           const skillsData = (await skillsRes.json().catch(() => ({}))) as {
             ok?: boolean;
-            skills?: unknown[];
+            skills?: AdminSkillSummary[];
           };
           if (skillsData.ok && Array.isArray(skillsData.skills)) {
+            setAdminSkills(skillsData.skills);
             setSkillsCount(skillsData.skills.length);
           }
         }
@@ -200,10 +231,10 @@ export const AdminPage: React.FC = () => {
 
   const handleReceiptPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    setReceiptBase64(null);
+    setReceiptMime(null);
+    setReceiptName(null);
     if (!file) {
-      setReceiptBase64(null);
-      setReceiptMime(null);
-      setReceiptName(null);
       return;
     }
     setCreateError(null);
@@ -213,14 +244,61 @@ export const AdminPage: React.FC = () => {
       setReceiptMime(compressed.mime);
       setReceiptName(file.name);
     } catch (err) {
+      e.target.value = '';
+      setReceiptBase64(null);
+      setReceiptMime(null);
+      setReceiptName(null);
       setCreateError(err instanceof Error ? err.message : 'تعذّر قراءة الصورة.');
     }
+  };
+
+  const availableAdminSkills = useMemo(
+    () => adminSkills.filter((s) => s.status === 'available'),
+    [adminSkills]
+  );
+
+  const skillNameById = useMemo(
+    () => new Map(adminSkills.map((s) => [s.id, s.short_title || s.title])),
+    [adminSkills]
+  );
+
+  const manualAmount = getBundlePriceEgp(selectedSkillIds.length);
+
+  const toggleManualSkill = (skillId: string) => {
+    setCreateError(null);
+    setSelectedSkillIds((prev) => {
+      if (prev.includes(skillId)) return prev.filter((id) => id !== skillId);
+      if (prev.length >= MAX_BUNDLE_SIZE) return prev;
+      return [...prev, skillId];
+    });
+  };
+
+  const togglePendingAssignment = (requestId: string, skillId: string) => {
+    setRequestsError(null);
+    setPendingAssignments((prev) => {
+      const current = prev[requestId] ?? [];
+      if (current.includes(skillId)) {
+        return { ...prev, [requestId]: current.filter((id) => id !== skillId) };
+      }
+      if (current.length >= 3) return prev;
+      return { ...prev, [requestId]: [...current, skillId] };
+    });
   };
 
   const handleCreateTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
     setCreateError(null);
+
+    if (!manualAmount) {
+      setCreateError('اختار مهارة واحدة أو 4 مهارات قبل تسجيل المعاملة.');
+      return;
+    }
+    if (!manualTransferVerified) {
+      setCreateError('لازم تأكّد يدوي إن التحويل الفعلي وصل على المحفظة أو إنستا باي قبل التفعيل.');
+      return;
+    }
+
     setCreateBusy(true);
     try {
       const res = await fetch('/api/admin-actions', {
@@ -234,8 +312,10 @@ export const AdminPage: React.FC = () => {
           fullName,
           phone,
           paymentMethod,
-          amountEgp: Number(amountEgp) || 250,
+          skillIds: selectedSkillIds,
+          amountEgp: manualAmount,
           transferRef,
+          transferVerified: true,
           receiptBase64,
           receiptMime,
         }),
@@ -244,6 +324,9 @@ export const AdminPage: React.FC = () => {
         ok?: boolean;
         buyer?: BuyerItem;
         alreadyExisted?: boolean;
+        grantedSkillTitles?: string[];
+        ownedSkillIds?: string[];
+        ownedSkillTitles?: string[];
         error?: string;
       };
       if (res.status === 401) {
@@ -255,19 +338,34 @@ export const AdminPage: React.FC = () => {
         return;
       }
 
+      const ownedIds = data.ownedSkillIds ?? data.buyer.owned_skill_ids ?? selectedSkillIds;
+      const ownedNames =
+        data.ownedSkillTitles ??
+        data.buyer.owned_skill_titles ??
+        ownedIds.map((id) => skillNameById.get(id) || id);
+      const grantedNames =
+        data.grantedSkillTitles ??
+        selectedSkillIds.map((id) => skillNameById.get(id) || id);
       setLastGenerated({
         phone: data.buyer.phone,
         fullName: data.buyer.full_name,
         accessCode: data.buyer.access_code,
         alreadyExisted: Boolean(data.alreadyExisted),
+        grantedSkillNames: grantedNames,
+        skillNames: ownedNames,
       });
       setShowCodeModal(true);
       setFullName('');
       setPhone('');
+      setSelectedSkillIds([]);
       setTransferRef('');
+      setManualTransferVerified(false);
       setReceiptBase64(null);
       setReceiptMime(null);
       setReceiptName(null);
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = '';
+      }
       void loadData(token);
     } catch {
       setCreateError('حصل خطأ في الاتصال بالسيرفر.');
@@ -278,31 +376,89 @@ export const AdminPage: React.FC = () => {
 
   const handleApproveRequest = async (reqItem: PaymentRequestItem) => {
     if (!token) return;
+    setRequestsError(null);
+
+    if (!transferChecks[reqItem.id]) {
+      setRequestsError('أكّد يدوي الأول إنك راجعت وصول التحويل الفعلي والمبلغ مطابق قبل التفعيل.');
+      return;
+    }
+
+    const assignedIds = reqItem.needs_skill_assignment
+      ? pendingAssignments[reqItem.id] ?? []
+      : undefined;
+
+    if (reqItem.needs_skill_assignment && (!assignedIds || assignedIds.length < 1 || assignedIds.length > 3)) {
+      setRequestsError('اختار من 1 إلى 3 مهارات متاحة للطلب القديم قبل الموافقة.');
+      return;
+    }
+
     setBusyRowId(reqItem.id);
     try {
+      const payload: Record<string, unknown> = {
+        action: 'approve_request',
+        requestId: reqItem.id,
+        transferVerified: true,
+      };
+      if (assignedIds) {
+        payload.skillIds = assignedIds;
+      }
+
       const res = await fetch('/api/admin-actions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ action: 'approve_request', requestId: reqItem.id }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         buyer?: BuyerItem;
         alreadyExisted?: boolean;
+        grantedSkillTitles?: string[];
+        ownedSkillIds?: string[];
+        ownedSkillTitles?: string[];
+        error?: string;
       };
-      if (res.ok && data.ok && data.buyer) {
-        setLastGenerated({
-          phone: data.buyer.phone,
-          fullName: data.buyer.full_name,
-          accessCode: data.buyer.access_code,
-          alreadyExisted: Boolean(data.alreadyExisted),
-        });
-        setShowCodeModal(true);
-        void loadData(token);
+      if (res.status === 401) {
+        handleLogout();
+        return;
       }
+      if (!res.ok || !data.ok || !data.buyer) {
+        setRequestsError(data.error || 'تعذّر تفعيل الطلب.');
+        return;
+      }
+
+      const ownedIds = data.ownedSkillIds ?? data.buyer.owned_skill_ids ?? [];
+      const ownedNames =
+        data.ownedSkillTitles ??
+        data.buyer.owned_skill_titles ??
+        ownedIds.map((id) => skillNameById.get(id) || id);
+      const grantedNames =
+        data.grantedSkillTitles ??
+        (reqItem.skill_titles?.length ? reqItem.skill_titles : (assignedIds ?? []).map((id) => skillNameById.get(id) || id));
+      setLastGenerated({
+        phone: data.buyer.phone,
+        fullName: data.buyer.full_name,
+        accessCode: data.buyer.access_code,
+        alreadyExisted: Boolean(data.alreadyExisted),
+        grantedSkillNames: grantedNames,
+        skillNames: ownedNames,
+      });
+      setPendingAssignments((prev) => {
+        const next = { ...prev };
+        delete next[reqItem.id];
+        return next;
+      });
+      setTransferChecks((prev) => {
+        const next = { ...prev };
+        delete next[reqItem.id];
+        return next;
+      });
+      setShowCodeModal(true);
+      void loadData(token);
+    } catch {
+      setRequestsError('حصل خطأ في الاتصال بالسيرفر.');
     } finally {
       setBusyRowId(null);
     }
@@ -310,9 +466,10 @@ export const AdminPage: React.FC = () => {
 
   const handleRejectRequest = async (requestId: string) => {
     if (!token) return;
+    setRequestsError(null);
     setBusyRowId(requestId);
     try {
-      await fetch('/api/admin-actions', {
+      const res = await fetch('/api/admin-actions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -320,7 +477,18 @@ export const AdminPage: React.FC = () => {
         },
         body: JSON.stringify({ action: 'reject_request', requestId }),
       });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
+      if (!res.ok || !data.ok) {
+        setRequestsError(data.error || 'تعذّر رفض الطلب.');
+        return;
+      }
       void loadData(token);
+    } catch {
+      setRequestsError('حصل خطأ في الاتصال بالسيرفر.');
     } finally {
       setBusyRowId(null);
     }
@@ -328,10 +496,11 @@ export const AdminPage: React.FC = () => {
 
   const handleToggleBuyer = async (buyer: BuyerItem) => {
     if (!token) return;
+    setBuyersError(null);
     setBusyRowId(buyer.id);
     const nextStatus = buyer.status === 'active' ? 'revoked' : 'active';
     try {
-      await fetch('/api/admin-actions', {
+      const res = await fetch('/api/admin-actions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -343,7 +512,18 @@ export const AdminPage: React.FC = () => {
           status: nextStatus,
         }),
       });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.status === 401) {
+        handleLogout();
+        return;
+      }
+      if (!res.ok || !data.ok) {
+        setBuyersError(data.error || 'تعذّر تحديث حالة العميل.');
+        return;
+      }
       void loadData(token);
+    } catch {
+      setBuyersError('حصل خطأ في الاتصال بالسيرفر.');
     } finally {
       setBusyRowId(null);
     }
@@ -540,7 +720,8 @@ export const AdminPage: React.FC = () => {
                 href={buildBuyerCodeWhatsappUrl(
                   lastGenerated.phone,
                   lastGenerated.accessCode,
-                  lastGenerated.fullName
+                  lastGenerated.fullName,
+                  lastGenerated.skillNames
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -662,17 +843,41 @@ export const AdminPage: React.FC = () => {
                   </div>
                 </div>
 
-                <label className="admin-field">
-                  <span>المبلغ (ج.م)</span>
-                  <input
-                    type="number"
-                    dir="ltr"
-                    min={1}
-                    value={amountEgp}
-                    onChange={(e) => setAmountEgp(e.target.value)}
-                    className="admin-input admin-input-mono"
-                  />
-                </label>
+                <div className="admin-field">
+                  <span>المبلغ التلقائي (ج.م)</span>
+                  <div className="admin-auto-price">
+                    {manualAmount ? `${manualAmount} ج.م` : 'اختار مهاراتك الأول'}
+                  </div>
+                </div>
+
+                <div className="admin-field admin-field-full">
+                  <span>اختار مهارة واحدة أو 4 مهارات ({selectedSkillIds.length} / {MAX_BUNDLE_SIZE})</span>
+                  <div className="admin-skill-picker">
+                    {availableAdminSkills.map((skill) => {
+                      const active = selectedSkillIds.includes(skill.id);
+                      const disabled = !active && selectedSkillIds.length >= MAX_BUNDLE_SIZE;
+                      return (
+                        <label
+                          key={skill.id}
+                          className={`admin-skill-chip ${active ? 'is-selected' : ''} ${
+                            disabled ? 'is-disabled' : ''
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            disabled={disabled}
+                            onChange={() => toggleManualSkill(skill.id)}
+                          />
+                          <span>{skill.short_title || skill.title}</span>
+                        </label>
+                      );
+                    })}
+                    {availableAdminSkills.length === 0 && (
+                      <small className="admin-file-note">مفيش مهارات متاحة محمّلة حالياً.</small>
+                    )}
+                  </div>
+                </div>
 
                 <label className="admin-field">
                   <span>رقم العملية / ملاحظة (اختياري)</span>
@@ -689,6 +894,7 @@ export const AdminPage: React.FC = () => {
                 <label className="admin-field">
                   <span>صورة سكرين التحويل (اختياري)</span>
                   <input
+                    ref={receiptInputRef}
                     type="file"
                     accept="image/*"
                     onChange={handleReceiptPick}
@@ -696,14 +902,35 @@ export const AdminPage: React.FC = () => {
                   />
                   {receiptName && <small className="admin-file-note">تم اختيار: {receiptName}</small>}
                 </label>
+                <label className="admin-verify-check admin-field-full">
+                  <input
+                    type="checkbox"
+                    checked={manualTransferVerified}
+                    onChange={(e) => setManualTransferVerified(e.target.checked)}
+                  />
+                  <span>
+                    أؤكد إني راجعت وصول التحويل الفعلي على المحفظة / إنستا باي
+                    {manualAmount ? ` والمبلغ مطابق (${manualAmount} ج.م)` : ''}.
+                  </span>
+                </label>
               </div>
 
               {createError && <p className="verify-error-text">{createError}</p>}
 
               <div className="admin-form-foot">
-                <button type="submit" disabled={createBusy} className="btn-primary">
+                <button
+                  type="submit"
+                  disabled={createBusy || !manualAmount || !manualTransferVerified}
+                  className="btn-primary"
+                >
                   <UnlockIcon size={16} />
-                  <span>{createBusy ? 'جاري التسجيل وتوليد الكود...' : 'سجّل المعاملة وولّد الكود الآن'}</span>
+                  <span>
+                    {createBusy
+                      ? 'جاري التسجيل وتوليد الكود...'
+                      : manualAmount
+                        ? `سجّل المعاملة وفعّل المهارات (${manualAmount} ج.م)`
+                        : 'اختار مهارة واحدة أو 4 مهارات'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -715,109 +942,189 @@ export const AdminPage: React.FC = () => {
           <section className="admin-panel">
             <div className="admin-panel-head">
               <h2>سجل المعاملات والإيصالات</h2>
-              <p>أي عميل بيرفع إيصاله من الموقع بيظهر هنا بحالة «قيد المراجعة» — وافق بكليك واحدة لتوليد الكود.</p>
+              <p>أي عميل بيرفع إيصاله من الموقع بيظهر هنا بحالة «قيد المراجعة» — لازم تتأكد من وصول التحويل الفعلي الأول وتعلّم على مربع التأكيد قبل تفعيل المهارات المختارة فقط.</p>
             </div>
+
+            {requestsError && <p className="verify-error-text">{requestsError}</p>}
 
             {requests.length === 0 ? (
               <p className="admin-empty-copy">مفيش معاملات متسجلة لسه.</p>
             ) : (
               <ul className="admin-list">
-                {requests.map((item) => (
-                  <li key={item.id} className="admin-list-row">
-                    <div className="admin-list-main">
-                      <div className="admin-row-title-line">
-                        <strong>{item.buyer_name || 'بدون اسم'}</strong>
-                        <code dir="ltr">{item.phone}</code>
-                        <span
-                          className={`manifest-pill ${
-                            item.status === 'approved'
-                              ? 'is-ready'
+                {requests.map((item) => {
+                  const assignedIds = pendingAssignments[item.id] ?? [];
+                  const isTransferVerified = Boolean(transferChecks[item.id]);
+                  const approveDisabled =
+                    busyRowId === item.id ||
+                    !isTransferVerified ||
+                    (item.needs_skill_assignment && assignedIds.length < 1);
+                  const waSkillNames = (item.skill_titles?.length ? item.skill_titles : item.skill_ids || []);
+
+                  return (
+                    <li key={item.id} className="admin-list-row">
+                      <div className="admin-list-main">
+                        <div className="admin-row-title-line">
+                          <strong>{item.buyer_name || 'بدون اسم'}</strong>
+                          <code dir="ltr">{item.phone}</code>
+                          <span
+                            className={`manifest-pill ${
+                              item.status === 'approved'
+                                ? 'is-ready'
+                                : item.status === 'pending'
+                                  ? 'is-soon'
+                                  : 'is-rejected'
+                            }`}
+                          >
+                            {item.status === 'approved'
+                              ? 'تم التفعيل'
                               : item.status === 'pending'
-                                ? 'is-soon'
-                                : 'is-rejected'
-                          }`}
-                        >
-                          {item.status === 'approved'
-                            ? 'تم التفعيل'
-                            : item.status === 'pending'
-                              ? 'قيد المراجعة'
-                              : 'مرفوض'}
-                        </span>
-                      </div>
-
-                      <div className="admin-row-meta">
-                        <span>{item.payment_method === 'instapay' ? 'إنستا باي' : 'فودافون كاش'}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.amount_egp} ج.م</span>
-                        {item.transfer_ref && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <code dir="ltr">{item.transfer_ref}</code>
-                          </>
-                        )}
-                        <span aria-hidden="true">·</span>
-                        <span>{formatArabicDate(item.created_at)}</span>
-                      </div>
-
-                      {item.access_code && (
-                        <div className="admin-row-code-line">
-                          <span>الكود:</span>
-                          <code dir="ltr">{item.access_code}</code>
+                                ? 'قيد المراجعة'
+                                : 'مرفوض'}
+                          </span>
                         </div>
-                      )}
-                    </div>
 
-                    <div className="admin-list-actions">
-                      {item.receipt_url && (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxUrl(item.receipt_url)}
-                          className="admin-receipt-thumb-btn"
-                          title="عرض صورة الإيصال"
-                        >
-                          <img src={item.receipt_url} alt="إيصال التحويل" />
-                        </button>
-                      )}
+                        <div className="admin-row-meta">
+                          <span>{item.payment_method === 'instapay' ? 'إنستا باي' : 'فودافون كاش'}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{item.amount_egp} ج.م</span>
+                          {item.transfer_ref && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <code dir="ltr">{item.transfer_ref}</code>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span>{formatArabicDate(item.created_at)}</span>
+                        </div>
 
-                      {item.status === 'pending' ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyRowId === item.id}
-                            onClick={() => void handleApproveRequest(item)}
-                            className="btn-primary btn-sm"
-                          >
-                            {busyRowId === item.id ? 'جاري التفعيل...' : 'موافقة وتوليد كود'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyRowId === item.id}
-                            onClick={() => void handleRejectRequest(item.id)}
-                            className="btn-secondary btn-sm"
-                          >
-                            رفض
-                          </button>
-                        </>
-                      ) : (
-                        item.access_code && (
-                          <a
-                            href={buildBuyerCodeWhatsappUrl(
-                              item.phone,
-                              item.access_code,
-                              item.buyer_name
+                        {item.skill_ids && item.skill_ids.length > 0 && (
+                          <div className="admin-chip-row">
+                            <span className="admin-chip-label">مهارات الطلب:</span>
+                            {(item.skill_titles?.length ? item.skill_titles : item.skill_ids).map(
+                              (label, idx) => (
+                                <span key={`${item.id}-${idx}`} className="admin-skill-badge">
+                                  {label}
+                                </span>
+                              )
                             )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-whatsapp-sm"
+                          </div>
+                        )}
+
+                        {item.needs_skill_assignment && (
+                          <div className="admin-assign-box">
+                            <p className="admin-assign-note">
+                              طلب قديم بدون مهارات محددة — اختار 1 إلى 3 مهارات متاحة قبل الموافقة
+                              (المبلغ المسجل: {item.amount_egp} ج.م).
+                            </p>
+                            <div className="admin-skill-picker">
+                              {availableAdminSkills.map((skill) => {
+                                const active = assignedIds.includes(skill.id);
+                                const disabled = !active && assignedIds.length >= 3;
+                                return (
+                                  <label
+                                    key={`${item.id}-${skill.id}`}
+                                    className={`admin-skill-chip ${active ? 'is-selected' : ''} ${
+                                      disabled ? 'is-disabled' : ''
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={active}
+                                      disabled={disabled}
+                                      onChange={() => togglePendingAssignment(item.id, skill.id)}
+                                    />
+                                    <span>{skill.short_title || skill.title}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {item.status === 'pending' && (
+                          <label className="admin-verify-check admin-verify-check-inline">
+                            <input
+                              type="checkbox"
+                              checked={isTransferVerified}
+                              onChange={(e) => {
+                                setRequestsError(null);
+                                setTransferChecks((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.checked,
+                                }));
+                              }}
+                            />
+                            <span>
+                              أؤكد إني راجعت التحويل الفعلي والمبلغ مطابق ({item.amount_egp} ج.م) قبل التفعيل
+                            </span>
+                          </label>
+                        )}
+
+                        {item.access_code && (
+                          <div className="admin-row-code-line">
+                            <span>الكود:</span>
+                            <code dir="ltr">{item.access_code}</code>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="admin-list-actions">
+                        {item.receipt_url && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxUrl(item.receipt_url)}
+                            className="admin-receipt-thumb-btn"
+                            title="عرض صورة الإيصال"
                           >
-                            <WhatsAppIcon size={15} variant="white" />
-                            <span>واتساب</span>
-                          </a>
-                        )
-                      )}
-                    </div>
-                  </li>
-                ))}
+                            <img src={item.receipt_url} alt="إيصال التحويل" />
+                          </button>
+                        )}
+
+                        {item.status === 'pending' ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={approveDisabled}
+                              onClick={() => void handleApproveRequest(item)}
+                              className="btn-primary btn-sm"
+                            >
+                              {busyRowId === item.id
+                                ? 'جاري التفعيل...'
+                                : item.needs_skill_assignment
+                                  ? 'تعيين وتفعيل'
+                                  : 'موافقة وتوليد كود'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyRowId === item.id}
+                              onClick={() => void handleRejectRequest(item.id)}
+                              className="btn-secondary btn-sm"
+                            >
+                              رفض
+                            </button>
+                          </>
+                        ) : (
+                          item.access_code && (
+                            <a
+                              href={buildBuyerCodeWhatsappUrl(
+                                item.phone,
+                                item.access_code,
+                                item.buyer_name,
+                                waSkillNames
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-whatsapp-sm"
+                            >
+                              <WhatsAppIcon size={15} variant="white" />
+                              <span>واتساب</span>
+                            </a>
+                          )
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -843,66 +1150,88 @@ export const AdminPage: React.FC = () => {
               </label>
             </div>
 
+            {buyersError && <p className="verify-error-text">{buyersError}</p>}
+
             {filteredBuyers.length === 0 ? (
               <p className="admin-empty-copy">مفيش عملاء مطابقين حالياً.</p>
             ) : (
               <ul className="admin-list">
-                {filteredBuyers.map((buyer) => (
-                  <li key={buyer.id} className="admin-list-row">
-                    <div className="admin-list-main">
-                      <div className="admin-row-title-line">
-                        <strong>{buyer.full_name || 'عميل خطوة'}</strong>
-                        <code dir="ltr">{buyer.phone}</code>
-                        <span
-                          className={`manifest-pill ${
-                            buyer.status === 'active' ? 'is-ready' : 'is-rejected'
-                          }`}
+                {filteredBuyers.map((buyer) => {
+                  const ownedIds = buyer.owned_skill_ids || [];
+                  const ownedNames =
+                    buyer.owned_skill_titles && buyer.owned_skill_titles.length > 0
+                      ? buyer.owned_skill_titles
+                      : ownedIds.map((id) => skillNameById.get(id) || id);
+                  return (
+                    <li key={buyer.id} className="admin-list-row">
+                      <div className="admin-list-main">
+                        <div className="admin-row-title-line">
+                          <strong>{buyer.full_name || 'عميل خطوة'}</strong>
+                          <code dir="ltr">{buyer.phone}</code>
+                          <span
+                            className={`manifest-pill ${
+                              buyer.status === 'active' ? 'is-ready' : 'is-rejected'
+                            }`}
+                          >
+                            {buyer.status === 'active' ? 'مفعّل' : 'موقوف'}
+                          </span>
+                        </div>
+                        <div className="admin-row-code-line">
+                          <code dir="ltr">{buyer.access_code}</code>
+                          <span aria-hidden="true">·</span>
+                          <span>تاريخ التفعيل: {formatArabicDate(buyer.created_at)}</span>
+                        </div>
+                        <div className="admin-chip-row">
+                          <span className="admin-chip-label">المهارات ({ownedNames.length}):</span>
+                          {ownedNames.length > 0 ? (
+                            ownedNames.map((label, idx) => (
+                              <span key={`${buyer.id}-${idx}`} className="admin-skill-badge">
+                                {label}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="admin-file-note">لا توجد مهارات مفعّلة</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="admin-list-actions">
+                        <button
+                          type="button"
+                          onClick={() => void copyText(buyer.access_code)}
+                          className="btn-secondary btn-sm"
                         >
-                          {buyer.status === 'active' ? 'مفعّل' : 'موقوف'}
-                        </span>
+                          {copiedCode === buyer.access_code ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                          <span>{copiedCode === buyer.access_code ? 'اتنسخ' : 'نسخ'}</span>
+                        </button>
+
+                        <a
+                          href={buildBuyerCodeWhatsappUrl(
+                            buyer.phone,
+                            buyer.access_code,
+                            buyer.full_name,
+                            ownedNames
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-whatsapp-sm"
+                        >
+                          <WhatsAppIcon size={15} variant="white" />
+                          <span>واتساب</span>
+                        </a>
+
+                        <button
+                          type="button"
+                          disabled={busyRowId === buyer.id}
+                          onClick={() => void handleToggleBuyer(buyer)}
+                          className="btn-secondary btn-sm"
+                        >
+                          {buyer.status === 'active' ? 'إيقاف' : 'إعادة تفعيل'}
+                        </button>
                       </div>
-                      <div className="admin-row-code-line">
-                        <code dir="ltr">{buyer.access_code}</code>
-                        <span aria-hidden="true">·</span>
-                        <span>تاريخ التفعيل: {formatArabicDate(buyer.created_at)}</span>
-                      </div>
-                    </div>
-
-                    <div className="admin-list-actions">
-                      <button
-                        type="button"
-                        onClick={() => void copyText(buyer.access_code)}
-                        className="btn-secondary btn-sm"
-                      >
-                        {copiedCode === buyer.access_code ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                        <span>{copiedCode === buyer.access_code ? 'اتنسخ' : 'نسخ'}</span>
-                      </button>
-
-                      <a
-                        href={buildBuyerCodeWhatsappUrl(
-                          buyer.phone,
-                          buyer.access_code,
-                          buyer.full_name
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-whatsapp-sm"
-                      >
-                        <WhatsAppIcon size={15} variant="white" />
-                        <span>واتساب</span>
-                      </a>
-
-                      <button
-                        type="button"
-                        disabled={busyRowId === buyer.id}
-                        onClick={() => void handleToggleBuyer(buyer)}
-                        className="btn-secondary btn-sm"
-                      >
-                        {buyer.status === 'active' ? 'إيقاف' : 'إعادة تفعيل'}
-                      </button>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -950,13 +1279,35 @@ export const AdminPage: React.FC = () => {
             <div className="admin-code-modal-copy">
               <h2 id="generated-code-modal-title">
                 {lastGenerated.alreadyExisted
-                  ? 'العميل مفعّل بالفعل — ده كوده الحالي'
-                  : 'تم توليد الكود بنجاح'}
+                  ? 'تم إضافة المهارات لحساب العميل الحالي'
+                  : 'تم توليد الكود وتفعيل المهارات'}
               </h2>
               <p>
                 {lastGenerated.fullName ? `${lastGenerated.fullName} · ` : ''}
                 <span dir="ltr">{lastGenerated.phone}</span>
               </p>
+              {lastGenerated.grantedSkillNames.length > 0 && (
+                <div className="admin-chip-row admin-chip-row-center">
+                  <span className="admin-chip-label">
+                    {lastGenerated.alreadyExisted ? 'المضافة في الطلب ده:' : 'المهارات المفعّلة:'}
+                  </span>
+                  {lastGenerated.grantedSkillNames.map((label, idx) => (
+                    <span key={`modal-granted-${idx}`} className="admin-skill-badge">
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {lastGenerated.alreadyExisted && lastGenerated.skillNames.length > 0 && (
+                <div className="admin-chip-row admin-chip-row-center">
+                  <span className="admin-chip-label">كل المهارات عند العميل:</span>
+                  {lastGenerated.skillNames.map((label, idx) => (
+                    <span key={`modal-skill-${idx}`} className="admin-skill-badge">
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="admin-code-modal-box">
@@ -986,7 +1337,8 @@ export const AdminPage: React.FC = () => {
                 href={buildBuyerCodeWhatsappUrl(
                   lastGenerated.phone,
                   lastGenerated.accessCode,
-                  lastGenerated.fullName
+                  lastGenerated.fullName,
+                  lastGenerated.skillNames
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

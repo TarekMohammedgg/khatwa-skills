@@ -1,18 +1,93 @@
 export type PaymentChannel = 'vodafone' | 'instapay' | 'general';
 
+export const SINGLE_SKILL_PRICE_EGP = 250;
+export const MAX_BUNDLE_SIZE = 4;
+export const BUNDLE_SIZES = [1, MAX_BUNDLE_SIZE] as const;
+export type BundleSize = (typeof BUNDLE_SIZES)[number];
+
+export const BUNDLE_PRICE_MAP: Record<number, number> = {
+  1: SINGLE_SKILL_PRICE_EGP,
+  [MAX_BUNDLE_SIZE]: 500,
+};
+
+export interface LivePricingConfig {
+  currency: 'EGP';
+  singleSkillPriceEgp: number;
+  bundles: Record<number, number>;
+}
+
+export const DEFAULT_LIVE_PRICING: LivePricingConfig = {
+  currency: 'EGP',
+  singleSkillPriceEgp: SINGLE_SKILL_PRICE_EGP,
+  bundles: { ...BUNDLE_PRICE_MAP },
+};
+
+export interface BundlePricingSummary {
+  count: number;
+  totalEgp: number | null;
+  perSkillEgp: number | null;
+  singlesTotalEgp: number;
+  savingsEgp: number;
+  nextCount: number | null;
+  nextTotalEgp: number | null;
+  costToAddNextEgp: number | null;
+  nextSavingsEgp: number | null;
+}
+
+export function getBundlePriceEgp(
+  skillCount: number,
+  pricing?: LivePricingConfig | null
+): number | null {
+  if (!BUNDLE_SIZES.some((size) => size === skillCount)) return null;
+  const map = pricing?.bundles ?? BUNDLE_PRICE_MAP;
+  return map[skillCount] ?? null;
+}
+
+export function getBundleCompareAtEgp(
+  skillCount: number,
+  pricing?: LivePricingConfig | null
+): number | null {
+  const single = pricing?.singleSkillPriceEgp ?? SINGLE_SKILL_PRICE_EGP;
+  if (skillCount > 1 && getBundlePriceEgp(skillCount, pricing) !== null) return skillCount * single;
+  return null;
+}
+
+export function getBundlePricingSummary(
+  skillCount: number,
+  pricing?: LivePricingConfig | null
+): BundlePricingSummary {
+  const single = pricing?.singleSkillPriceEgp ?? SINGLE_SKILL_PRICE_EGP;
+  const count = skillCount;
+  const totalEgp = getBundlePriceEgp(count, pricing);
+  const perSkillEgp = totalEgp !== null && count > 0 ? Math.round(totalEgp / count) : null;
+  const singlesTotalEgp = count * single;
+  const savingsEgp = totalEgp !== null ? Math.max(0, singlesTotalEgp - totalEgp) : 0;
+
+  const nextCount = BUNDLE_SIZES.find((size) => size > count) ?? null;
+  const nextTotalEgp = nextCount !== null ? getBundlePriceEgp(nextCount, pricing) : null;
+  const costToAddNextEgp =
+    nextTotalEgp !== null && (totalEgp !== null || count === 0) ? nextTotalEgp - (totalEgp ?? 0) : null;
+  const nextSavingsEgp =
+    nextCount !== null && nextTotalEgp !== null
+      ? Math.max(0, nextCount * single - nextTotalEgp)
+      : null;
+
+  return {
+    count,
+    totalEgp,
+    perSkillEgp,
+    singlesTotalEgp,
+    savingsEgp,
+    nextCount,
+    nextTotalEgp,
+    costToAddNextEgp,
+    nextSavingsEgp,
+  };
+}
+
 export const SITE_CONFIG = {
   brandName: 'مهارات خطوة',
   agencyName: 'خطوة Agency',
-
-  // Pricing (Egyptian Pounds only)
-  // Bundles: 1 skill = 250, 2 skills = 400 (saves 100), all 3 skills = 500 (saves 250 vs 3x250)
-  bundles: [
-    { skills: 1, priceEgp: 250 },
-    { skills: 2, priceEgp: 400 },
-    { skills: 3, priceEgp: 500 },
-  ],
-  priceEgp: 250,
-  compareAtEgp: 750,
 
   // Local Egypt Payment (Vodafone Cash & InstaPay) & WhatsApp
   paymentPhoneDisplay: '01063519131',
@@ -21,8 +96,9 @@ export const SITE_CONFIG = {
 
   // Prefilled WhatsApp links in natural Egyptian Arabic
   buildWhatsappOrderUrl(
-    skillTitle?: string,
-    channel: PaymentChannel = 'general'
+    skillSelection?: string | string[],
+    channel: PaymentChannel = 'general',
+    amountEgp?: number | null
   ): string {
     const channelLabel =
       channel === 'vodafone'
@@ -31,9 +107,23 @@ export const SITE_CONFIG = {
           ? 'إنستا باي'
           : 'فودافون كاش / إنستا باي';
 
-    const msg = skillTitle
-      ? `أهلاً خطوة، حوّلت تمن الباقة (${channelLabel}) على رقم 01063519131 عشان أستلم: ${skillTitle}. الأسعار: مهارة واحدة 250 / مهارتين 400 / الـ 3 مهارات مع بعض 500 جنيه. هبعت الإيصال دلوقتي.`
-      : `أهلاً خطوة، حوّلت تمن الباقة (${channelLabel}) على رقم 01063519131 عشان أستلم ملف المهارة. الأسعار: مهارة واحدة 250 / مهارتين 400 / الـ 3 مهارات مع بعض 500 جنيه. هبعت الإيصال دلوقتي.`;
+    const selectedList = Array.isArray(skillSelection)
+      ? skillSelection.map((s) => s.trim()).filter(Boolean)
+      : skillSelection?.trim()
+        ? [skillSelection.trim()]
+        : [];
+
+    const resolvedAmount =
+      typeof amountEgp === 'number' && amountEgp > 0
+        ? amountEgp
+        : getBundlePriceEgp(selectedList.length);
+
+    let msg: string;
+    if (selectedList.length > 0 && resolvedAmount) {
+      msg = `أهلاً خطوة، حوّلت ${resolvedAmount} ج.م (${channelLabel}) على رقم ${this.paymentPhoneDisplay} عشان أستلم المهارات: ${selectedList.join('، ')}. هبعت الإيصال دلوقتي.`;
+    } else {
+      msg = `أهلاً خطوة، حابب أستفسر عن شراء مهارات عبر ${channelLabel}.`;
+    }
 
     return `https://wa.me/${this.whatsappInternational}?text=${encodeURIComponent(msg)}`;
   },

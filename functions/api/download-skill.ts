@@ -1,8 +1,10 @@
 import {
+  getActiveBuyerSkillEntitlement,
   getTokenSecret,
   isSafeR2Key,
   jsonResponse,
   readJsonBody,
+  resolveSkillStorageKey,
   signScopedFileUrl,
   verifyToken,
   type PagesContext,
@@ -11,7 +13,6 @@ import {
 interface BuyerTokenPayload {
   buyerId?: string;
   phone?: string;
-  plan?: string;
   exp?: number;
 }
 
@@ -47,6 +48,10 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     );
   }
 
+  if (!skillId && !fallbackFileName) {
+    return jsonResponse({ ok: false, error: 'حدد المهارة المطلوب تحميلها.' }, 400);
+  }
+
   try {
     const activeBuyer = await DB.prepare(
       `SELECT id FROM buyers WHERE id = ?1 AND status = 'active' LIMIT 1`
@@ -56,32 +61,50 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
     if (!activeBuyer) {
       return jsonResponse(
-        { ok: false, error: 'الكود غير مفعل حالياً. تواصل معنا على واتساب للمساعدة.' },
+        {
+          ok: false,
+          code: 'BUYER_REVOKED',
+          error: 'الكود غير مفعل حالياً. تواصل معنا على واتساب للمساعدة.',
+        },
         403
       );
     }
 
-    let objectPath = fallbackFileName ? `skills/${fallbackFileName}` : '';
-    let downloadDisplayName = fallbackFileName || 'khatwa-skill.skill';
+    // Resolve strictly from the skills table — never allow raw R2 filename fallback.
+    const skill = skillId
+      ? await DB.prepare(
+          'SELECT id, file_name, storage_path FROM skills WHERE id = ?1 LIMIT 1'
+        )
+          .bind(skillId)
+          .first<{ id: string; file_name: string; storage_path: string | null }>()
+      : await DB.prepare(
+          'SELECT id, file_name, storage_path FROM skills WHERE file_name = ?1 LIMIT 1'
+        )
+          .bind(fallbackFileName)
+          .first<{ id: string; file_name: string; storage_path: string | null }>();
 
-    if (skillId) {
-      const skill = await DB.prepare(
-        'SELECT id, file_name, storage_path FROM skills WHERE id = ?1 LIMIT 1'
-      )
-        .bind(skillId)
-        .first<{ id: string; file_name: string; storage_path: string | null }>();
-
-      if (skill) {
-        downloadDisplayName = skill.file_name || downloadDisplayName;
-        if (skill.storage_path) {
-          objectPath = skill.storage_path.startsWith('skills/')
-            ? skill.storage_path
-            : `skills/${skill.storage_path}`;
-        } else if (skill.file_name) {
-          objectPath = `skills/${skill.file_name}`;
-        }
-      }
+    if (!skill) {
+      return jsonResponse(
+        { ok: false, error: 'المهارة المطلوبة غير موجودة في الكتالوج.' },
+        404
+      );
     }
+
+    // Enforce exact active buyer + DB skill entitlement.
+    const entitled = await getActiveBuyerSkillEntitlement(DB, activeBuyer.id, skill.id);
+    if (!entitled) {
+      return jsonResponse(
+        {
+          ok: false,
+          code: 'NOT_ENTITLED',
+          error: 'المهارة دي مش ضمن باقتك الحالية — تقدر تطلبها من صفحة الدفع.',
+        },
+        403
+      );
+    }
+
+    const objectPath = resolveSkillStorageKey(entitled);
+    const downloadDisplayName = entitled.file_name || 'khatwa-skill.skill';
 
     if (!isSafeR2Key(objectPath) || !objectPath.startsWith('skills/')) {
       return jsonResponse({ ok: false, error: 'اسم الملف غير صالح.' }, 400);
@@ -106,13 +129,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         key: objectPath,
         name: downloadDisplayName,
         ttlSeconds: 60,
+        buyerId: activeBuyer.id,
+        skillId: entitled.id,
       },
       tokenSecret
     );
 
     context.waitUntil(
       DB.prepare('INSERT INTO download_logs (id, buyer_id, file_name) VALUES (?1, ?2, ?3)')
-        .bind(crypto.randomUUID(), payload.buyerId, downloadDisplayName)
+        .bind(crypto.randomUUID(), activeBuyer.id, downloadDisplayName)
         .run()
         .catch(() => undefined)
     );

@@ -1,19 +1,39 @@
-import React, { Suspense, lazy, memo, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { COPY } from './config/copy';
-import { SITE_CONFIG } from './config/site';
+import {
+  DEFAULT_LIVE_PRICING,
+  getBundlePriceEgp,
+  MAX_BUNDLE_SIZE,
+  SITE_CONFIG,
+  type LivePricingConfig,
+} from './config/site';
 import { SKILLS_CATALOG, type SkillItem } from './config/skills';
 import { SkillsShowcase } from './components/SkillsShowcase';
 import { OfferPaymentSection } from './components/OfferPaymentSection';
+import { CheckoutStatusSection } from './components/CheckoutStatusSection';
+import { getSavedAccess, refreshBuyerAccess, type BuyerAccessSession } from './lib/access';
 import {
-  AntigravityIcon,
+  fetchCheckoutAvailability,
+  getCheckoutOrderIdFromUrl,
+  getSavedCheckoutOrders,
+  removeSavedCheckoutOrder,
+  setCheckoutOrderIdInUrl,
+  updateSavedCheckoutOrderStatus,
+  type CheckoutOrderStatus,
+  type SavedCheckoutOrder,
+} from './lib/checkout';
+import {
+  fetchPaymentStatus,
+  getSavedTrackedRequests,
+  removeTrackedRequest,
+  saveTrackedRequest,
+  type PaymentStatusSnapshot,
+  type SavedTrackedRequest,
+} from './lib/tracking';
+import {
   ArrowIcon,
-  CheckIcon,
   ChevronDownIcon,
-  ClaudeIcon,
-  CodexIcon,
-  CopyIcon,
-  CursorIcon,
   DownloadFileIcon,
   InstaPayLogo,
   VodafoneCashLogo,
@@ -22,77 +42,201 @@ import {
 
 const AdminPage = lazy(() => import('./components/AdminPage'));
 
-const AI_TOOLS = [
-  { name: 'Claude', note: 'Desktop & Code', Icon: ClaudeIcon },
-  { name: 'Codex', note: 'CLI & Agent', Icon: CodexIcon },
-  { name: 'Antigravity', note: 'Skills Native', Icon: AntigravityIcon },
-  { name: 'Cursor', note: 'Rules & IDE', Icon: CursorIcon },
-];
-
-const HeroRotatingWord: React.FC = memo(() => {
-  const [wordIndex, setWordIndex] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setWordIndex((prev) => (prev + 1) % COPY.hero.rotatingWords.length);
-    }, 2600);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const rotatingWord = COPY.hero.rotatingWords[wordIndex];
-
-  return (
-    <span className="hero-rotating-slot">
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={rotatingWord}
-          className="hero-rotating-word"
-          initial={{ y: 10, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -10, opacity: 0 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {rotatingWord}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-});
-HeroRotatingWord.displayName = 'HeroRotatingWord';
-
 export const App: React.FC = () => {
   const isAdminRoute =
     typeof window !== 'undefined' &&
     (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'));
 
   const [skills, setSkills] = useState<SkillItem[]>(SKILLS_CATALOG);
+  const [livePricing, setLivePricing] = useState<LivePricingConfig>(DEFAULT_LIVE_PRICING);
+  const [buyerSession, setBuyerSession] = useState<BuyerAccessSession | null>(() => getSavedAccess());
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [refreshingAccess, setRefreshingAccess] = useState(false);
+  const [trackedRequests, setTrackedRequests] = useState<SavedTrackedRequest[]>(() =>
+    getSavedTrackedRequests()
+  );
+  const [trackedStatuses, setTrackedStatuses] = useState<Record<string, PaymentStatusSnapshot>>({});
+  const [trackedErrors, setTrackedErrors] = useState<Record<string, string>>({});
+  const [trackingRefreshing, setTrackingRefreshing] = useState(false);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
   const [selectedService, setSelectedService] = useState<string>(COPY.services.list[0]);
+  const [checkoutEnabled, setCheckoutEnabled] = useState<boolean | null>(null);
+  const [activeCheckoutOrderId, setActiveCheckoutOrderId] = useState<string | null>(() =>
+    getCheckoutOrderIdFromUrl()
+  );
+  const [savedCheckoutOrders, setSavedCheckoutOrders] = useState<SavedCheckoutOrder[]>(() =>
+    getSavedCheckoutOrders()
+  );
+  const [paymentInView, setPaymentInView] = useState(false);
+  const [openRecoveryTrigger, setOpenRecoveryTrigger] = useState<number>(0);
+
+  useEffect(() => {
+    const panel = document.getElementById('payment');
+    if (!panel || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => setPaymentInView(entry.isIntersecting), {
+      rootMargin: '0px 0px -100px 0px',
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
+  const lastFocusRefreshRef = useRef<number>(0);
+  const prevStatusesRef = useRef<Record<string, PaymentStatusSnapshot['status']>>({});
+  const buyerSessionRef = useRef<BuyerAccessSession | null>(buyerSession);
+  const trackedRequestsRef = useRef<SavedTrackedRequest[]>(trackedRequests);
+
+  useEffect(() => {
+    buyerSessionRef.current = buyerSession;
+  }, [buyerSession]);
+
+  useEffect(() => {
+    trackedRequestsRef.current = trackedRequests;
+  }, [trackedRequests]);
+
+  const handleBuyerSessionChange = useCallback((next: BuyerAccessSession | null) => {
+    setBuyerSession(next);
+    if (next) {
+      setSessionNotice(null);
+    }
+  }, []);
+
+  const handleBuyerRevoked = useCallback((message: string) => {
+    setBuyerSession(null);
+    setSessionNotice(
+      message || 'الكود غير مفعل حالياً — تواصل معنا على واتساب للمساعدة أو ادخل كود تاني.'
+    );
+  }, []);
+
+  const refreshBuyerSession = useCallback(async () => {
+    if (isAdminRoute) return;
+    const activeSession = buyerSessionRef.current ?? getSavedAccess();
+    if (!activeSession) return;
+
+    setRefreshingAccess(true);
+    try {
+      const res = await refreshBuyerAccess(activeSession);
+      if (buyerSessionRef.current?.token !== activeSession.token) {
+        return;
+      }
+      if (res.ok) {
+        setBuyerSession(res.session);
+        setSessionNotice(null);
+      } else if (res.revokedOrExpired) {
+        setBuyerSession(null);
+        setSessionNotice(
+          'الكود غير مفعل حالياً أو انتهت الجلسة. ادخل رقمك والكود أو تواصل معنا على واتساب.'
+        );
+      }
+    } finally {
+      setRefreshingAccess(false);
+    }
+  }, [isAdminRoute]);
+
+  const refreshTrackedRequests = useCallback(
+    async (overrideList?: SavedTrackedRequest[]) => {
+      if (isAdminRoute) return;
+      const list = overrideList ?? trackedRequestsRef.current;
+      if (list.length === 0) return;
+
+      setTrackingRefreshing(true);
+      try {
+        const results = await Promise.all(
+          list.map(async (entry) => ({
+            requestId: entry.requestId,
+            result: await fetchPaymentStatus(entry.requestId),
+          }))
+        );
+
+        let sawNewApproval = false;
+        const nextStatuses: Record<string, PaymentStatusSnapshot> = {};
+        const nextErrors: Record<string, string> = {};
+
+        for (const { requestId, result } of results) {
+          if (result.ok) {
+            nextStatuses[requestId] = result.request;
+            const prevStatus = prevStatusesRef.current[requestId];
+            if (result.request.status === 'approved' && prevStatus !== 'approved') {
+              sawNewApproval = true;
+            }
+            prevStatusesRef.current[requestId] = result.request.status;
+          } else {
+            nextErrors[requestId] = result.error;
+          }
+        }
+
+        setTrackedStatuses((prev) => ({ ...prev, ...nextStatuses }));
+        setTrackedErrors(nextErrors);
+
+        if (sawNewApproval && (buyerSessionRef.current || getSavedAccess())) {
+          void refreshBuyerSession();
+        }
+      } finally {
+        setTrackingRefreshing(false);
+      }
+    },
+    [isAdminRoute, refreshBuyerSession]
+  );
+
+  const handleRequestSubmitted = useCallback(
+    (requestId: string) => {
+      const next = saveTrackedRequest(requestId);
+      setTrackedRequests(next);
+      void refreshTrackedRequests(next);
+    },
+    [refreshTrackedRequests]
+  );
+
+  const handleDismissTracking = useCallback((requestId: string) => {
+    const next = removeTrackedRequest(requestId);
+    setTrackedRequests(next);
+    setTrackedStatuses((prev) => {
+      const copy = { ...prev };
+      delete copy[requestId];
+      return copy;
+    });
+    setTrackedErrors((prev) => {
+      const copy = { ...prev };
+      delete copy[requestId];
+      return copy;
+    });
+    delete prevStatusesRef.current[requestId];
+  }, []);
 
   useEffect(() => {
     if (isAdminRoute) return;
     let active = true;
     fetch('/api/skills')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { ok?: boolean; skills?: SkillItem[] } | null) => {
-        if (active && data?.ok && Array.isArray(data.skills) && data.skills.length > 0) {
-          const catalogById = new Map(SKILLS_CATALOG.map((s) => [s.id, s]));
-          const apiSkills = data.skills.map((s) => {
-            const local = catalogById.get(s.id);
-            return {
-              ...s,
-              videoSrc: s.videoSrc || local?.videoSrc,
-              videoPoster: s.videoPoster || local?.videoPoster,
-              sortOrder: s.sortOrder ?? local?.sortOrder ?? 99,
-            };
-          });
-          const merged = apiSkills.sort(
-            (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)
-          );
-          setSkills(merged);
+      .then(
+        (
+          data: {
+            ok?: boolean;
+            skills?: SkillItem[];
+            pricing?: LivePricingConfig;
+          } | null
+        ) => {
+          if (!active || !data?.ok) return;
+          if (data.pricing?.bundles?.[MAX_BUNDLE_SIZE] && typeof data.pricing.singleSkillPriceEgp === 'number') {
+            setLivePricing(data.pricing);
+          }
+          if (Array.isArray(data.skills) && data.skills.length > 0) {
+            const catalogById = new Map(SKILLS_CATALOG.map((s) => [s.id, s]));
+            const apiSkills = data.skills.map((s) => {
+              const local = catalogById.get(s.id);
+              return {
+                ...s,
+                videoSrc: s.videoSrc || local?.videoSrc,
+                videoPoster: s.videoPoster || local?.videoPoster,
+                sortOrder: s.sortOrder ?? local?.sortOrder ?? 99,
+              };
+            });
+            const merged = apiSkills.sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+            setSkills(merged);
+          }
         }
-      })
+      )
       .catch(() => {
         // Keep static SKILLS_CATALOG fallback silently
       });
@@ -100,6 +244,44 @@ export const App: React.FC = () => {
       active = false;
     };
   }, [isAdminRoute]);
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    lastFocusRefreshRef.current = Date.now();
+    void refreshBuyerSession();
+    void refreshTrackedRequests();
+
+    const triggerFocusRefresh = () => {
+      const now = Date.now();
+      if (now - lastFocusRefreshRef.current < 3000) return;
+      lastFocusRefreshRef.current = now;
+      void refreshBuyerSession();
+      void refreshTrackedRequests();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        triggerFocusRefresh();
+      }
+    };
+
+    window.addEventListener('focus', triggerFocusRefresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', triggerFocusRefresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isAdminRoute, refreshBuyerSession, refreshTrackedRequests]);
+
+  // Remove any newly owned or unavailable skills from active checkout selection.
+  useEffect(() => {
+    setSelectedSkillIds((prev) => {
+      const owned = new Set(buyerSession?.ownedSkillIds || []);
+      const available = new Set(skills.filter((s) => s.status === 'available').map((s) => s.id));
+      const next = prev.filter((id) => available.has(id) && !owned.has(id)).slice(0, MAX_BUNDLE_SIZE);
+      return next.length === prev.length && next.every((id, i) => id === prev[i]) ? prev : next;
+    });
+  }, [skills, buyerSession]);
 
   const handleCopyPhone = useCallback(async () => {
     try {
@@ -118,9 +300,104 @@ export const App: React.FC = () => {
     window.setTimeout(() => setCopied(false), 2200);
   }, []);
 
-  const scrollToOffer = useCallback(() => {
-    const el = document.getElementById('offer');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollToOffer = useCallback(
+    (preselectSkillId?: string) => {
+      if (preselectSkillId) {
+        const target = skills.find((s) => s.id === preselectSkillId && s.status === 'available');
+        const alreadyOwned = buyerSession?.ownedSkillIds.includes(preselectSkillId);
+        if (target && !alreadyOwned) {
+          setSelectedSkillIds((prev) => {
+            if (prev.includes(preselectSkillId)) return prev;
+            if (prev.length < MAX_BUNDLE_SIZE) return [...prev, preselectSkillId];
+            return prev;
+          });
+        }
+      }
+      const el = document.getElementById('offer');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    [skills, buyerSession]
+  );
+
+  const applyRecommendedBundle = useCallback(
+    (skillIds: string[]) => {
+      const owned = new Set(buyerSession?.ownedSkillIds || []);
+      const available = new Set(skills.filter((s) => s.status === 'available').map((s) => s.id));
+      const valid = Array.from(new Set(skillIds))
+        .filter((id) => available.has(id) && !owned.has(id))
+        .slice(0, MAX_BUNDLE_SIZE);
+      if (valid.length > 0) {
+        setSelectedSkillIds(valid);
+      }
+      const el = document.getElementById('offer');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    [skills, buyerSession]
+  );
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    let active = true;
+    void fetchCheckoutAvailability().then((enabled) => {
+      if (active) setCheckoutEnabled(enabled);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAdminRoute]);
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    const onPopState = () => {
+      setActiveCheckoutOrderId(getCheckoutOrderIdFromUrl());
+      setSavedCheckoutOrders(getSavedCheckoutOrders());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isAdminRoute]);
+
+  const handleCheckoutOrderCreated = useCallback((_order: SavedCheckoutOrder) => {
+    setSavedCheckoutOrders(getSavedCheckoutOrders());
+  }, []);
+
+  const handleOpenCheckoutOrder = useCallback((orderId: string) => {
+    const clean = orderId.trim();
+    if (!clean) return;
+    setActiveCheckoutOrderId(clean);
+    setCheckoutOrderIdInUrl(clean);
+    setSavedCheckoutOrders(getSavedCheckoutOrders());
+  }, []);
+
+  const handleCloseCheckoutStatus = useCallback(() => {
+    setActiveCheckoutOrderId(null);
+    setCheckoutOrderIdInUrl(null);
+  }, []);
+
+  const handleCheckoutStatusObserved = useCallback((orderId: string, status: CheckoutOrderStatus) => {
+    setSavedCheckoutOrders(updateSavedCheckoutOrderStatus(orderId, status));
+  }, []);
+
+  const handleRemoveSavedCheckoutOrder = useCallback((orderId: string) => {
+    setSavedCheckoutOrders(removeSavedCheckoutOrder(orderId));
+  }, []);
+
+  const handleRetryCheckout = useCallback(
+    (skillIds?: string[]) => {
+      setActiveCheckoutOrderId(null);
+      setCheckoutOrderIdInUrl(null);
+      window.requestAnimationFrame(() => applyRecommendedBundle(skillIds ?? []));
+    },
+    [applyRecommendedBundle]
+  );
+
+  const handleGoToCodeRecovery = useCallback(() => {
+    setActiveCheckoutOrderId(null);
+    setCheckoutOrderIdInUrl(null);
+    setOpenRecoveryTrigger((prev) => prev + 1);
+    window.setTimeout(() => {
+      const el = document.getElementById('skills');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }, []);
 
   if (isAdminRoute) {
@@ -139,296 +416,146 @@ export const App: React.FC = () => {
     );
   }
 
+  const total = getBundlePriceEgp(selectedSkillIds.length, livePricing);
+  const latestOrder = savedCheckoutOrders[0];
   return (
     <MotionConfig reducedMotion="user">
-      <div className="page-shell">
+      <div className="page-shell" id="top">
         <a href="#main-content" className="skip-link">
           {COPY.skipLink}
         </a>
 
-        {/* Offer banner */}
-        <div className="offer-banner" role="region" aria-label="عرض الباقة">
-          <div className="container offer-banner-inner">
-            <p className="offer-banner-text">
-              <strong>عرض الـ 3 مهارات:</strong> الـ 3 مع بعض بـ500 بدل 750 ج.م — وفّر
-              250 جنيه، أو مهارتين بـ400، أو واحدة بـ250.
-            </p>
-            <a href="#offer" className="offer-banner-cta">
-              <span>اطلب دلوقتي</span>
-              <ArrowIcon size={14} />
+        <header className="store-header">
+          <nav className="container store-nav" aria-label="التنقل الرئيسي">
+            <a href="#top" className="brand-link" aria-label={SITE_CONFIG.brandName}>
+              <img
+                src="/brand/brand-wordmark-light.png"
+                alt={SITE_CONFIG.brandName}
+                className="brand-wordmark"
+              />
             </a>
-          </div>
-        </div>
-
-        {/* Minimal Floating 21st.dev Pill Navbar */}
-        <header className="site-header">
-          <div className="container">
-            <nav className="nav-pill" aria-label="التنقل الرئيسي">
-              <a href="#top" className="brand-link" aria-label={SITE_CONFIG.brandName}>
-                <img
-                  src="/brand/brand-wordmark-light.png"
-                  alt={SITE_CONFIG.brandName}
-                  className="brand-wordmark"
-                  width={118}
-                  height={44}
-                />
+            <div className="store-links">
+              <a href="#skills">المهارات</a>
+              <a href="#offer">الباقات والأسعار</a>
+              <a href="#steps">طريقة الاستخدام</a>
+              <a href="#faq">الأسئلة الشائعة</a>
+            </div>
+            <div className="store-actions">
+              <button type="button" className="my-files" onClick={handleGoToCodeRecovery}>
+                <DownloadFileIcon size={18} /> مشترياتي
+              </button>
+              <a href="#offer" className="btn-primary btn-sm">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M4.5 7.5h15l1 12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+                  <path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4" strokeLinecap="round" />
+                </svg>
+                {total ? `باقتي · ${total} ج.م` : 'اختار باقتك'}
               </a>
-
-              <ul className="nav-links">
-                <li>
-                  <a href="#why-not-tool">ليه مش أداة</a>
-                </li>
-                <li>
-                  <a href="#skills">{COPY.nav.skills}</a>
-                </li>
-                <li>
-                  <a href="#why">الفرق</a>
-                </li>
-                <li>
-                  <a href="#steps">إزاي بتشتغل</a>
-                </li>
-                <li>
-                  <a href="#faq">{COPY.nav.faq}</a>
-                </li>
-              </ul>
-
-              <a href="#offer" className="nav-cta-btn">
-                <span>اطلبها — من 250 ج.م</span>
-                <ArrowIcon size={15} />
-              </a>
-            </nav>
-          </div>
+            </div>
+          </nav>
         </header>
 
         <main id="main-content">
-          {/* SECTION 1: Demo-First 21st.dev Hero */}
-          <section id="top" className="hero-section">
-            <div className="hero-grid-bg" aria-hidden="true" />
-            <div className="container hero-inner">
-              <div className="hero-header-stack">
-                <h1 id="hero-heading" className="hero-heading">
-                  <span className="hero-heading-line1">
-                    <span className="hero-nowrap">مش بنبيعك أداة…</span>{' '}
-                    <span className="hero-nowrap">بنديك طريقة شغل</span>
-                  </span>
-                  <span className="hero-heading-row2">
-                    <span>{COPY.hero.line3Prefix}</span>{' '}
-                    <HeroRotatingWord />
-                  </span>
-                </h1>
-
-                <p className="hero-subtitle">{COPY.hero.subtitle}</p>
-
-                <div className="hero-cta-row">
-                  <a href="#steps" className="btn-primary hero-primary-btn">
-                    <span>{COPY.hero.primaryPayBtn}</span>
-                    <ArrowIcon size={17} />
-                  </a>
-                  <a
-                    href={SITE_CONFIG.buildWhatsappOrderUrl()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-secondary"
-                  >
-                    <WhatsAppIcon size={20} variant="official" />
-                    <span>{COPY.hero.whatsappBtn}</span>
-                  </a>
-                </div>
-
-                {/* Official Vodafone Cash + InstaPay Inline Trust Strip */}
-                <div className="hero-payment-strip" aria-label="طرق الدفع المتاحة في مصر">
-                  <span className="strip-label">الدفع المباشر في مصر:</span>
-                  <div className="strip-logos">
-                    <span className="strip-brand-item">
-                      <VodafoneCashLogo size={22} />
-                      <span>فودافون كاش</span>
-                    </span>
-                    <span className="strip-sep" aria-hidden="true" />
-                    <span className="strip-brand-item">
-                      <InstaPayLogo height={17} />
-                    </span>
-                  </div>
-                  <span className="strip-note">استلام فوري على واتساب</span>
-                </div>
-
-                {/* Big offer panel: the deal, impossible to miss */}
-                <div className="hero-offer-panel" role="region" aria-label="عرض الـ 3 مهارات">
-                  <span className="hero-offer-badge">خبرة مونتاج، مش Skill وبس</span>
-                  <h2 className="hero-offer-title">
-                    إخباري، وايت مينيمال، موشن كولاج، وكولاج ورقي —
-                    اختار أي 3 طرق شغل جاهزة تطلّعلك ريل كامل للنشر
-                  </h2>
-                  <div className="hero-offer-price-row">
-                    <span className="hero-offer-price">
-                      500<small> ج.م</small>
-                    </span>
-                    <span className="hero-offer-was">بدل 750 ج.م</span>
-                    <span className="hero-offer-save">وفّر 250 جنيه</span>
-                  </div>
-                  <p className="hero-offer-single">
-                    وعايز واحدة أو اتنين؟ مهارة بـ250 ج.م · مهارتين بـ400 ج.م — شراء مرة واحدة للمهارة، والأدوات اللي بتشتغل عليها ليها خططها المستقلة.
-                  </p>
-                  <a href="#offer" className="hero-offer-cta">
-                    <span>اطلب الـ 3 مهارات دلوقتي</span>
-                    <ArrowIcon size={17} />
-                  </a>
-                  <ul className="hero-offer-trust">
-                    <li>
-                      <CheckIcon size={15} />
-                      <span>ادفع فودافون كاش أو إنستا باي من موبايلك</span>
-                    </li>
-                    <li>
-                      <CheckIcon size={15} />
-                      <span>ابعت الإيصال واستلم الملف على واتساب في ساعتها</span>
-                    </li>
-                    <li>
-                      <CheckIcon size={15} />
-                      <span>الفيديوهات اللي تحت ريلز حقيقية طالعة من شغل المهارات، شوفها قبل ما تدفع</span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* SECTION 1.5: Why We Are Not a Tool */}
-          <section id="why-not-tool" className="section-block section-manifesto">
-            <div className="container">
-              <div className="manifesto-card">
-                <div className="manifesto-head">
-                  <span className="manifesto-eyebrow">الفرق الحقيقي</span>
-                  <h2>{COPY.notATool.title}</h2>
-                </div>
-                <ol className="manifesto-points">
-                  {COPY.notATool.lines.map((line, index) => (
-                    <li key={line} className="manifesto-point">
-                      <span className="manifesto-num" aria-hidden="true">
-                        0{index + 1}
-                      </span>
-                      <p>{line}</p>
-                    </li>
+          {activeCheckoutOrderId ? (
+            <CheckoutStatusSection
+              key={activeCheckoutOrderId}
+              orderId={activeCheckoutOrderId}
+              savedOrder={
+                savedCheckoutOrders.find((item) => item.orderId === activeCheckoutOrderId) ?? null
+              }
+              skills={skills}
+              onStatusObserved={handleCheckoutStatusObserved}
+              onClose={handleCloseCheckoutStatus}
+              onRetryCheckout={handleRetryCheckout}
+              onGoToCodeRecovery={handleGoToCodeRecovery}
+            />
+          ) : latestOrder ? (
+            <section className="saved-orders container" aria-label="طلباتك على المتصفح ده">
+              <button type="button" onClick={() => handleOpenCheckoutOrder(latestOrder.orderId)}>
+                {latestOrder.lastStatus === 'approved' ? 'تحميل ملفات آخر طلب' : 'متابعة آخر طلب'}
+                {latestOrder.amountEgp > 0 && ` · ${latestOrder.amountEgp} ج.م`}
+                <ArrowIcon />
+              </button>
+              {savedCheckoutOrders.length > 1 && (
+                <select
+                  aria-label="طلبات سابقة"
+                  value=""
+                  onChange={(event) => handleOpenCheckoutOrder(event.target.value)}
+                >
+                  <option value="" disabled>
+                    طلبات سابقة
+                  </option>
+                  {savedCheckoutOrders.slice(1).map((order) => (
+                    <option key={order.orderId} value={order.orderId}>
+                      {new Date(order.createdAt).toLocaleDateString('ar-EG')} · {order.amountEgp} ج.م ·{' '}
+                      {order.orderId.slice(0, 8)}
+                    </option>
                   ))}
-                </ol>
-              </div>
-            </div>
-          </section>
+                </select>
+              )}
+              <button
+                type="button"
+                className="checkout-status-close-link"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'هتشيل آخر طلب من المتصفح ده. احتفظ بكود الاسترجاع قبل الإزالة. تكمل؟'
+                    )
+                  ) {
+                    handleRemoveSavedCheckoutOrder(latestOrder.orderId);
+                  }
+                }}
+              >
+                إزالة من الجهاز
+              </button>
+            </section>
+          ) : null}
 
-          {/* SECTION 2: Competitor-Inspired Skills Library (ui.sh + skills.sh) */}
-          <SkillsShowcase skills={skills} onSelectOffer={scrollToOffer} />
+          <SkillsShowcase
+            skills={skills}
+            livePricing={livePricing}
+            checkoutEnabled={checkoutEnabled}
+            selectedSkillIds={selectedSkillIds}
+            openRecoveryTrigger={openRecoveryTrigger}
+            buyerSession={buyerSession}
+            sessionNotice={sessionNotice}
+            refreshingAccess={refreshingAccess}
+            onRefreshAccess={() => void refreshBuyerSession()}
+            onRevoked={handleBuyerRevoked}
+            onBuyerSessionChange={handleBuyerSessionChange}
+            onSelectOffer={scrollToOffer}
+            onApplyBundle={applyRecommendedBundle}
+          />
 
-          {/* SECTION 2: 21st.dev Asymmetric 4-Cell Bento Grid */}
-          <section id="why" className="section-block">
-            <div className="container">
-              <div className="section-head">
-                <h2>{COPY.power.title}</h2>
-                <p>{COPY.power.desc}</p>
-              </div>
+          <OfferPaymentSection
+            skills={skills}
+            livePricing={livePricing}
+            checkoutEnabled={checkoutEnabled}
+            savedCheckoutOrders={savedCheckoutOrders}
+            onCheckoutOrderCreated={handleCheckoutOrderCreated}
+            onOpenCheckoutOrder={handleOpenCheckoutOrder}
+            selectedSkillIds={selectedSkillIds}
+            onSelectedSkillIdsChange={setSelectedSkillIds}
+            buyerSession={buyerSession}
+            copied={copied}
+            onCopyPhone={handleCopyPhone}
+            trackedRequests={trackedRequests}
+            trackedStatuses={trackedStatuses}
+            trackedErrors={trackedErrors}
+            trackingRefreshing={trackingRefreshing}
+            onRefreshTracking={() => void refreshTrackedRequests()}
+            onDismissTracking={handleDismissTracking}
+            onRequestSubmitted={handleRequestSubmitted}
+          />
 
-              <ul className="bento-grid">
-                {/* Cell 1 (Wide 7 cols): Compatible AI Tools */}
-                <li className="bento-cell bento-wide bento-light">
-                  <div className="bento-cell-head">
-                    <h3>{COPY.power.readyFor} أشهر أدوات الذكاء الاصطناعي</h3>
-                    <p>
-                      بتحمّل ملف <code className="inline-code">.skill</code> وتحطه في الأداة اللي شغال عليها (زي{' '}
-                      <bdi dir="ltr">Claude</bdi> أو <bdi dir="ltr">Codex</bdi> أو <bdi dir="ltr">Antigravity</bdi> أو{' '}
-                      <bdi dir="ltr">Cursor</bdi>) — المهارة بتشتغل جواها ومش بديل عن حسابك فيها.
-                    </p>
-                  </div>
-                  <div className="tools-inline-grid">
-                    {AI_TOOLS.map(({ name, note, Icon }) => (
-                      <div key={name} className="tool-chip">
-                        <span className="tool-chip-icon" aria-hidden="true">
-                          <Icon size={18} />
-                        </span>
-                        <div className="tool-chip-text">
-                          <strong>{name}</strong>
-                          <span>{note}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </li>
-
-                {/* Cell 2 (5 cols — Deep Khatwa Navy Anchor): One-Time Price & ROI */}
-                <li className="bento-cell bento-narrow bento-navy">
-                  <div className="bento-metric-top">
-                    <span className="bento-metric-label">شراء مرة واحدة للمهارة</span>
-                    <div className="bento-metric-figure">
-                      <span>500</span>
-                      <small>ج.م</small>
-                    </div>
-                    <span className="bento-metric-compare">الـ 3 مهارات مع بعض بدل 750 ج.م · مهارتين بـ 400 · مهارة بـ 250</span>
-                  </div>
-                  <p className="bento-metric-foot">{COPY.why.bottomNote}</p>
-                </li>
-
-                {/* Cell 3 (5 cols — Tinted Porcelain): Growing Skill Manifest */}
-                <li className="bento-cell bento-narrow bento-tint">
-                  <div className="bento-cell-head">
-                    <h3>تحديثات المهارات اللي بتشتريها ببلاش</h3>
-                    <p>أي تحسين أو تحديث ينزل على المهارات اللي اشتريتها بيوصلك مجاناً من غير ما تدفع تاني.</p>
-                  </div>
-                  <div className="manifest-list">
-                    {skills.slice(0, 4).map((skill) => (
-                      <div key={skill.id} className="manifest-row">
-                        <span className="manifest-file">
-                          <DownloadFileIcon size={15} />
-                          <code dir="ltr">{skill.fileName}</code>
-                        </span>
-                        <span
-                          className={`manifest-pill ${
-                            skill.status === 'available' ? 'is-ready' : 'is-soon'
-                          }`}
-                        >
-                          {skill.status === 'available' ? 'جاهزة' : 'قريب'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </li>
-
-                {/* Cell 4 (Wide 7 cols): Clean Hairline Before vs After */}
-                <li className="bento-cell bento-wide bento-light">
-                  <div className="bento-cell-head">
-                    <h3>{COPY.why.title}</h3>
-                    <p>{COPY.why.subtitle}</p>
-                  </div>
-                  <div className="compare-rows">
-                    {COPY.why.rows.slice(0, 3).map((row) => (
-                      <div key={row.oldWay} className="compare-row">
-                        <span className="compare-old">{row.oldWay}</span>
-                        <span className="compare-new">
-                          <CheckIcon size={15} className="tick-icon" />
-                          <span>{row.newWay}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="compare-links-row">
-                    <span>{COPY.why.compareLinksNote}</span>{' '}
-                    <a href="#skills" className="compare-link-accent">
-                      شوف فيديوهات الشغل الحقيقي في المكتبة فوق
-                    </a>
-                    {' · '}
-                    <a href="/videos/akhbari-style-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
-                      فيديو الإخباري
-                    </a>
-                    {' · '}
-                    <a href="/videos/motion-collage-style-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
-                      فيديو الموشن كولاج
-                    </a>
-                    {' · '}
-                    <a href="/videos/paper-cut-reels-demo.mp4" target="_blank" rel="noopener noreferrer" className="compare-link-item">
-                      فيديو الكولاج الورقي
-                    </a>
-                  </p>
-                </li>
-              </ul>
-            </div>
-          </section>
-
-          {/* SECTION 3: Minimal Horizontal 4-Step Flow */}
           <section id="steps" className="section-block section-steps">
             <div className="container">
               <div className="section-head">
@@ -452,10 +579,6 @@ export const App: React.FC = () => {
             </div>
           </section>
 
-          {/* SECTION 4: Unified 21st.dev Direct Egypt Checkout */}
-          <OfferPaymentSection copied={copied} onCopyPhone={handleCopyPhone} />
-
-          {/* SECTION 5: Minimal Hairline FAQ Accordion */}
           <section id="faq" className="section-block">
             <div className="container container-narrow">
               <div className="section-head">
@@ -463,7 +586,12 @@ export const App: React.FC = () => {
               </div>
 
               <div className="faq-list">
-                {COPY.faq.items.map((item, idx) => {
+                {[
+                  ...COPY.faq.items,
+                  ...(checkoutEnabled === null
+                    ? []
+                    : [checkoutEnabled ? COPY.faq.online : COPY.faq.manual]),
+                ].map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
                     <div key={item.q} className={`faq-row ${isOpen ? 'is-open' : ''}`}>
@@ -552,42 +680,27 @@ export const App: React.FC = () => {
             </div>
 
             <div className="footer-meta">
-              <div className="footer-pay-logos">
-                <VodafoneCashLogo size={20} />
-                <InstaPayLogo height={15} />
-              </div>
+              {checkoutEnabled === null ? null : checkoutEnabled ? (
+                <span className="footer-gateway-note">الدفع عبر Paymob</span>
+              ) : (
+                <div className="footer-pay-logos">
+                  <VodafoneCashLogo size={20} />
+                  <InstaPayLogo height={15} />
+                </div>
+              )}
               <span>{COPY.footer.rights}</span>
             </div>
           </div>
         </footer>
 
-        {/* Mobile Sticky Quick Action Bar */}
-        <div className="mobile-sticky-bar" aria-label="إجراء سريع للدفع">
-          <div className="mobile-sticky-price">
-            <strong>من 250 ج.م</strong>
-            <span>كاش أو إنستا باي</span>
-          </div>
-          <div className="mobile-sticky-actions">
-            <button
-              type="button"
-              onClick={handleCopyPhone}
-              className="mobile-copy-btn"
-              aria-label="انسخ رقم التحويل"
-            >
-              {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-              <span>{copied ? 'اتنسخ' : 'الرقم'}</span>
-            </button>
-            <a
-              href={SITE_CONFIG.buildWhatsappOrderUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mobile-wa-btn"
-            >
-              <WhatsAppIcon size={17} variant="white" />
-              <span>واتساب</span>
+        {total && !activeCheckoutOrderId && (
+          <div hidden={paymentInView} className="mobile-sticky-bar" aria-label="ملخص الباقة">
+            <strong>{total} ج.م</strong>
+            <a className="btn-primary btn-sm" href="#payment">
+              راجع طلبك <ArrowIcon size={16} />
             </a>
           </div>
-        </div>
+        )}
       </div>
     </MotionConfig>
   );

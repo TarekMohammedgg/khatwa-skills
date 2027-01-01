@@ -1,5 +1,5 @@
 import React from 'react';
-import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
+import { Player, Thumbnail } from '@remotion/player';
 import { SkillReelComposition } from '../remotion/SkillReelComposition';
 import type { SkillItem } from '../config/skills';
 
@@ -31,11 +31,10 @@ export const SkillRemotionThumbnail: React.FC<{ skill: SkillItem }> = ({ skill }
 
 export const SkillRemotionPlayer: React.FC<{
   skill: SkillItem;
-  playerRef: React.RefObject<PlayerRef | null>;
-}> = ({ skill, playerRef }) => (
+  autoPlay: boolean;
+}> = ({ skill, autoPlay }) => (
   <Player
     key={skill.id}
-    ref={playerRef}
     component={SkillReelComposition}
     inputProps={{
       variant: skill.demoVariant,
@@ -49,9 +48,9 @@ export const SkillRemotionPlayer: React.FC<{
     compositionWidth={1280}
     compositionHeight={720}
     style={{ width: '100%', height: '100%' }}
-    autoPlay
+    autoPlay={autoPlay}
     loop
-    controls={false}
+    controls
     acknowledgeRemotionLicense
   />
 );

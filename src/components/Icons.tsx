@@ -58,51 +58,26 @@ export const WhatsAppIcon: React.FC<IconProps & { variant?: 'official' | 'white'
   />
 );
 
-/** Claude spark mark */
-export const ClaudeIcon: React.FC<IconProps> = ({ className, size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-    <path
-      d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-  </svg>
-);
+function toolIcon(file: string, scale = 1): React.FC<IconProps> {
+  return function ToolIcon({ className, size = 18 }) {
+    return (
+      <img
+        src={`/brand/${file}`}
+        alt=""
+        width={size}
+        height={size}
+        className={className}
+        style={{ objectFit: 'contain', flexShrink: 0, transform: `scale(${scale})` }}
+      />
+    );
+  };
+}
 
-/** Codex / Terminal mark */
-export const CodexIcon: React.FC<IconProps> = ({ className, size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-    <rect x="3" y="4" width="18" height="16" rx="3.5" stroke="currentColor" strokeWidth="1.75" />
-    <path d="m8 10 2.5 2L8 14m4.5 0H16" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-/** Antigravity orbit mark */
-export const AntigravityIcon: React.FC<IconProps> = ({ className, size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-    <path
-      d="M12 4 5.5 19.5c2.2-1.8 4.4-2.7 6.5-2.7s4.3.9 6.5 2.7L12 4Z"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinejoin="round"
-    />
-    <circle cx="12" cy="11.5" r="1.5" fill="currentColor" />
-  </svg>
-);
-
-/** Cursor / IDE mark */
-export const CursorIcon: React.FC<IconProps> = ({ className, size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-    <path
-      d="M5 3.5 19.5 10l-6.4 2.1L11 18.5 5 3.5Z"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+// The official PNGs include padding around the mark.
+export const ClaudeIcon = toolIcon('claude.svg');
+export const CodexIcon = toolIcon('codex.png', 1.15);
+export const AntigravityIcon = toolIcon('antigravity.png', 1.35);
+export const CursorIcon = toolIcon('cursor.svg');
 
 export const CopyIcon: React.FC<IconProps> = ({ className, size = 17 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">

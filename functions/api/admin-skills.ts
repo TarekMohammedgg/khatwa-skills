@@ -4,6 +4,7 @@ import {
   isSafeR2Key,
   jsonResponse,
   readJsonBody,
+  resolveSkillStorageKey,
   signScopedFileUrl,
   verifyAdminRequest,
   type DbSkillRow,
@@ -147,22 +148,20 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         .bind(String(body.id).trim())
         .first<{ id: string; file_name: string; storage_path: string | null }>();
 
-      if (!row || !row.storage_path) {
-        return jsonResponse({ ok: false, error: 'الملف غير مرفوع على R2 بعد.' }, 404);
+      if (!row) {
+        return jsonResponse({ ok: false, error: 'المهارة غير موجودة.' }, 404);
       }
 
-      const key = row.storage_path.startsWith('skills/')
-        ? row.storage_path
-        : `skills/${row.storage_path}`;
+      const key = resolveSkillStorageKey(row);
 
-      if (!isSafeR2Key(key) || !(await BUCKET.head(key))) {
+      if (!key || !isSafeR2Key(key) || !(await BUCKET.head(key))) {
         return jsonResponse({ ok: false, error: 'الملف غير موجود داخل R2.' }, 404);
       }
 
       const origin = new URL(context.request.url).origin;
       const downloadUrl = await signScopedFileUrl(
         origin,
-        { purpose: 'download', key, name: row.file_name, ttlSeconds: 60 },
+        { purpose: 'admin-download', key, name: row.file_name, ttlSeconds: 60 },
         tokenSecret
       );
 
@@ -392,7 +391,18 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         .bind(targetId)
         .first<{ storage_path: string | null }>();
 
-      await DB.prepare('DELETE FROM skills WHERE id = ?1').bind(targetId).run();
+      try {
+        await DB.prepare('DELETE FROM skills WHERE id = ?1').bind(targetId).run();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('FOREIGN KEY') || msg.includes('CONSTRAINT')) {
+          return jsonResponse(
+            { ok: false, error: 'مينفعش تحذف مهارة مرتبطة بطلبات دفع أو عملاء — حوّل حالتها لقريب بدل الحذف.' },
+            409
+          );
+        }
+        throw err;
+      }
 
       if (row?.storage_path) {
         const key = row.storage_path.startsWith('skills/')
