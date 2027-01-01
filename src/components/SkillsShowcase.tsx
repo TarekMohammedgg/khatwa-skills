@@ -195,7 +195,6 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = memo(
 
     const activeSkillOwned = Boolean(activeSkill && ownedSet.has(activeSkill.id));
 
-    const bundleFull = selectedSkillIds.length >= MAX_BUNDLE_SIZE;
     const alreadySelected = activeSkill && selectedSkillIds.includes(activeSkill.id);
     const singlePrice = livePricing.bundles[1] ?? livePricing.singleSkillPriceEgp;
     return (
@@ -508,11 +507,9 @@ export const SkillsShowcase: React.FC<SkillsShowcaseProps> = memo(
                         ? 'شوف المتاح'
                         : alreadySelected
                           ? 'راجع باقتك'
-                          : bundleFull
-                            ? 'بدّل مهارة'
-                            : buyerSession || selectedSkillIds.length
-                              ? 'أضف لباقتك'
-                              : 'اطلب المهارة'}
+                          : buyerSession || selectedSkillIds.length
+                            ? 'أضف لباقتك'
+                            : 'اطلب المهارة'}
                       <ArrowIcon size={18} />
                     </button>
                     {checkoutEnabled === false && (

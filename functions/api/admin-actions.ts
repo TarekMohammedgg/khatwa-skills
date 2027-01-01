@@ -1,6 +1,6 @@
 import {
   generateUniqueKhatwaCode,
-  pendingRequestPrice,
+  getAllowedPendingRequestPrices,
   getBuyerOwnedSkillIds,
   getTokenSecret,
   isValidEgyptPhone,
@@ -246,7 +246,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           }
         }
 
-        if (!pendingRequestPrice(storedSkillIds.length)) {
+        if (getAllowedPendingRequestPrices(storedSkillIds.length).length === 0) {
           return jsonResponse({ ok: false, error: 'اختيار المهارات المحفوظ في الطلب غير صالح.' }, 400);
         }
 
@@ -276,13 +276,13 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         skillIdsToGrant = storedSkillIds;
       } else {
         // Preexisting pending request created before per-skill selections existed:
-        // require explicit admin assignment of 1-3 distinct available skills.
+        // require explicit admin assignment of distinct available skills matching the request amount.
         if (body.skillIds === undefined) {
           return jsonResponse(
             {
               ok: false,
               code: 'NEEDS_SKILL_ASSIGNMENT',
-              error: 'الطلب ده قديم ومفيهوش مهارات محددة — اختار 1 إلى 3 مهارات متاحة قبل الموافقة.',
+              error: 'الطلب ده قديم ومفيهوش مهارات محددة — اختار المهارات المطابقة لسعر الطلب قبل الموافقة.',
             },
             400
           );
@@ -295,15 +295,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         skillIdsToGrant = assignment.skillIds;
       }
 
-      const expectedAmount = pendingRequestPrice(skillIdsToGrant.length);
-      if (!expectedAmount) {
+      const allowedAmounts = getAllowedPendingRequestPrices(skillIdsToGrant.length);
+      if (allowedAmounts.length === 0) {
         return jsonResponse({ ok: false, error: 'اختيار المهارات غير صالح.' }, 400);
       }
-      if (Number(target.amount_egp) !== expectedAmount) {
+      const expectedAmount = allowedAmounts.find((amt) => Number(target.amount_egp) === amt);
+      if (expectedAmount === undefined) {
         return jsonResponse(
           {
             ok: false,
-            error: `المبلغ المسجل في الطلب (${target.amount_egp} ج.م) لا يطابق سعر ${skillIdsToGrant.length} مهارات (${expectedAmount} ج.م).`,
+            error: `المبلغ المسجل في الطلب (${target.amount_egp} ج.م) لا يطابق سعر ${skillIdsToGrant.length} مهارات (${allowedAmounts[0]} ج.م).`,
           },
           400
         );

@@ -438,11 +438,14 @@ export function formatDbSkillForAdmin(row: DbSkillRow) {
   };
 }
 
-// Retired prices apply only to requests that were already waiting for approval.
-export function pendingRequestPrice(count: number): number | null {
-  if (count === 2) return 400;
-  if (count === 3) return 500;
-  return getBundlePriceEgp(count);
+// Retired prices apply only to preexisting requests that were already waiting for approval.
+export function getAllowedPendingRequestPrices(count: number): number[] {
+  const current = getBundlePriceEgp(count);
+  if (current === null) return [];
+  const retired: number[] = [];
+  if (count === 2) retired.push(400);
+  if (count === 3) retired.push(500);
+  return Array.from(new Set([current, ...retired]));
 }
 
 export async function runStatements(
@@ -486,11 +489,11 @@ export async function validateAvailableSkillSelection(
 > {
   const legacy = mode === 'legacy-assignment';
   const count = Array.isArray(rawSkillIds) ? rawSkillIds.length : 0;
-  const canonicalAmount = legacy ? pendingRequestPrice(count) : getBundlePriceEgp(count);
-  if (!Array.isArray(rawSkillIds) || !canonicalAmount || (legacy && count > 3)) {
+  const canonicalAmount = getBundlePriceEgp(count);
+  if (!Array.isArray(rawSkillIds) || !canonicalAmount) {
     return {
       ok: false,
-      error: legacy ? 'اختار المهارات المطابقة لسعر الطلب القديم.' : 'اختار مهارة واحدة أو 4 مهارات مختلفة.',
+      error: legacy ? 'اختار المهارات المطابقة لسعر الطلب القديم.' : 'اختار مهارة واحدة على الأقل.',
       status: 400,
     };
   }

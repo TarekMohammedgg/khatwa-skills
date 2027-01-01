@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/admin.css';
-import { getBundlePriceEgp, MAX_BUNDLE_SIZE, SITE_CONFIG } from '../config/site';
+import {
+  getBundlePricingSummary,
+  MAX_BUNDLE_SIZE,
+  SINGLE_SKILL_PRICE_EGP,
+  SITE_CONFIG,
+} from '../config/site';
 import { buildBuyerCodeWhatsappUrl, compressReceiptImage } from '../lib/imageUpload';
 import {
   ArrowIcon,
@@ -282,13 +287,13 @@ export const AdminPage: React.FC = () => {
     [adminSkills]
   );
 
-  const manualAmount = getBundlePriceEgp(selectedSkillIds.length);
+  const manualSummary = getBundlePricingSummary(selectedSkillIds.length);
+  const manualAmount = manualSummary.totalEgp;
 
   const toggleManualSkill = (skillId: string) => {
     setCreateError(null);
     setSelectedSkillIds((prev) => {
       if (prev.includes(skillId)) return prev.filter((id) => id !== skillId);
-      if (prev.length >= MAX_BUNDLE_SIZE) return prev;
       return [...prev, skillId];
     });
   };
@@ -300,7 +305,6 @@ export const AdminPage: React.FC = () => {
       if (current.includes(skillId)) {
         return { ...prev, [requestId]: current.filter((id) => id !== skillId) };
       }
-      if (current.length >= 3) return prev;
       return { ...prev, [requestId]: [...current, skillId] };
     });
   };
@@ -311,7 +315,7 @@ export const AdminPage: React.FC = () => {
     setCreateError(null);
 
     if (!manualAmount) {
-      setCreateError('اختار مهارة واحدة أو 4 مهارات أولاً.');
+      setCreateError('اختار مهارة واحدة على الأقل أولاً.');
       return;
     }
     if (!manualTransferVerified) {
@@ -406,11 +410,8 @@ export const AdminPage: React.FC = () => {
       ? pendingAssignments[reqItem.id] ?? []
       : undefined;
 
-    if (
-      reqItem.needs_skill_assignment &&
-      (!assignedIds || assignedIds.length < 1 || assignedIds.length > 3)
-    ) {
-      setRequestsError('اختار من 1 إلى 3 مهارات للطلب القديم قبل الموافقة.');
+    if (reqItem.needs_skill_assignment && (!assignedIds || assignedIds.length < 1)) {
+      setRequestsError('اختار المهارات المطابقة لسعر الطلب القديم قبل الموافقة.');
       return;
     }
 
@@ -1001,23 +1002,19 @@ export const AdminPage: React.FC = () => {
                         {item.needs_skill_assignment && (
                           <div className="adm-assign-box">
                             <p className="adm-assign-note">
-                              طلب قديم — اختار 1 إلى 3 مهارات قبل التفعيل:
+                              طلب قديم — اختار المهارات المطابقة لسعر الطلب ({item.amount_egp} ج.م) قبل التفعيل:
                             </p>
                             <div className="adm-chip-picker">
                               {availableAdminSkills.map((skill) => {
                                 const active = assignedIds.includes(skill.id);
-                                const disabled = !active && assignedIds.length >= 3;
                                 return (
                                   <label
                                     key={`${item.id}-${skill.id}`}
-                                    className={`adm-chip ${active ? 'is-selected' : ''} ${
-                                      disabled ? 'is-disabled' : ''
-                                    }`}
+                                    className={`adm-chip ${active ? 'is-selected' : ''}`}
                                   >
                                     <input
                                       type="checkbox"
                                       checked={active}
-                                      disabled={disabled}
                                       onChange={() => togglePendingAssignment(item.id, skill.id)}
                                     />
                                     <span>{skill.short_title || skill.title}</span>
@@ -1125,7 +1122,9 @@ export const AdminPage: React.FC = () => {
             <div className="adm-panel-bar">
               <div className="adm-panel-title-group">
                 <h2>تفعيل عميل جديد</h2>
-                <p className="adm-panel-sub">مهارة واحدة بـ 250 ج.م · 4 مهارات بـ 500 ج.م</p>
+                <p className="adm-panel-sub">
+                  مهارة واحدة بـ {SINGLE_SKILL_PRICE_EGP} ج.م · باقة {MAX_BUNDLE_SIZE} مهارات بـ 500 ج.م · وأي عدد غيرهم بـ {SINGLE_SKILL_PRICE_EGP} ج.م للمهارة
+                </p>
               </div>
             </div>
 
@@ -1182,14 +1181,15 @@ export const AdminPage: React.FC = () => {
                   <div className="adm-price-box">
                     <span>{manualAmount ? `${manualAmount} ج.م` : '—'}</span>
                     <span className="adm-field-hint">
-                      {selectedSkillIds.length} / {MAX_BUNDLE_SIZE}
+                      {selectedSkillIds.length} من {availableAdminSkills.length}
+                      {manualSummary.savingsEgp > 0 ? ` · خصم ${manualSummary.savingsEgp} ج.م` : ''}
                     </span>
                   </div>
                 </div>
 
                 <div className="adm-field adm-field-full">
                   <span className="adm-field-label">
-                    <span>اختار المهارات (1 أو 4)</span>
+                    <span>اختار المهارات ({selectedSkillIds.length})</span>
                     {selectedSkillIds.length > 0 && (
                       <button
                         type="button"
@@ -1205,18 +1205,14 @@ export const AdminPage: React.FC = () => {
                   <div className="adm-chip-picker">
                     {availableAdminSkills.map((skill) => {
                       const active = selectedSkillIds.includes(skill.id);
-                      const disabled = !active && selectedSkillIds.length >= MAX_BUNDLE_SIZE;
                       return (
                         <label
                           key={skill.id}
-                          className={`adm-chip ${active ? 'is-selected' : ''} ${
-                            disabled ? 'is-disabled' : ''
-                          }`}
+                          className={`adm-chip ${active ? 'is-selected' : ''}`}
                         >
                           <input
                             type="checkbox"
                             checked={active}
-                            disabled={disabled}
                             onChange={() => toggleManualSkill(skill.id)}
                           />
                           <span>{skill.short_title || skill.title}</span>
@@ -1289,7 +1285,7 @@ export const AdminPage: React.FC = () => {
                       ? 'جاري التفعيل...'
                       : manualAmount
                         ? `تفعيل وتوليد الكود (${manualAmount} ج.م)`
-                        : 'اختار مهارة واحدة أو 4 مهارات'}
+                        : 'اختار مهارة واحدة على الأقل'}
                   </span>
                 </button>
               </div>

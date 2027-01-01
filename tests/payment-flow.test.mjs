@@ -385,12 +385,9 @@ test('end-to-end payment, validation, immutable selections, duplicate guards, re
     400
   );
 
-  // Only one or four distinct available skills may be purchased.
+  // Must select at least one distinct available skill.
   for (const badSkills of [
     [],
-    ['akhbari-style', 'white-minimal-style'],
-    ['akhbari-style', 'white-minimal-style', 'motion-collage-style'],
-    fiveSkills.map((skill) => skill.id),
     ['akhbari-style', 'white-minimal-style', 'paper-cut-reels', 'akhbari-style'],
     ['soon-skill'],
     ['does-not-exist'],
@@ -405,20 +402,27 @@ test('end-to-end payment, validation, immutable selections, duplicate guards, re
     assert.equal(r.status, 400, `expected 400 for skillIds=${JSON.stringify(badSkills)}`);
   }
 
-  // Tampered amount -> 400
-  assert.equal(
-    (
-      await submit({
-        fullName: 'Synthetic User',
-        phone: '01012345678',
-        skillIds: fiveSkills.slice(0, 4).map((skill) => skill.id),
-        amountEgp: 250,
-        receiptBase64: TINY_PNG_BASE64,
-        receiptMime: 'image/png',
-      })
-    ).status,
-    400
-  );
+  // Tampered amount -> 400 (including retired 2->400 and 3->500 prices on new submissions)
+  for (const [skillIds, amountEgp] of [
+    [fiveSkills.slice(0, 4).map((skill) => skill.id), 250],
+    [fiveSkills.slice(0, 2).map((skill) => skill.id), 400],
+    [fiveSkills.slice(0, 3).map((skill) => skill.id), 500],
+    [fiveSkills.map((skill) => skill.id), 500],
+  ]) {
+    assert.equal(
+      (
+        await submit({
+          fullName: 'Synthetic User',
+          phone: '01012345678',
+          skillIds,
+          amountEgp,
+          receiptBase64: TINY_PNG_BASE64,
+          receiptMime: 'image/png',
+        })
+      ).status,
+      400
+    );
+  }
 
   // Valid 1-skill website submission (250 EGP)
   const valid1Res = await submit({
@@ -1433,7 +1437,7 @@ test('payment-status tracks pending/approved/rejected by random UUID v4 with zer
   assert.equal(JSON.parse(rejectedText).request.status, 'rejected');
 });
 
-test('catalog, pricing and recommendations allow one skill for 250 or four for 500, and guides stay manual', async () => {
+test('catalog, pricing and recommendations price 1 at 250, 4 at 500, and other counts at 250 each', async () => {
   await build({
     entryPoints: [
       join(REPO_ROOT, 'src', 'config', 'site.ts'),
@@ -1481,10 +1485,30 @@ test('catalog, pricing and recommendations allow one skill for 250 or four for 5
     costToAddNextEgp: 250,
     nextSavingsEgp: 500,
   });
-  for (const count of [2, 3, 5]) {
-    assert.equal(siteMod.getBundlePricingSummary(count).totalEgp, null);
-    assert.equal(siteMod.getBundleCompareAtEgp(count), null);
-  }
+  assert.deepEqual(siteMod.getBundlePricingSummary(2), {
+    count: 2,
+    totalEgp: 500,
+    perSkillEgp: 250,
+    singlesTotalEgp: 500,
+    savingsEgp: 0,
+    nextCount: 4,
+    nextTotalEgp: 500,
+    costToAddNextEgp: 0,
+    nextSavingsEgp: 500,
+  });
+  assert.equal(siteMod.getBundleCompareAtEgp(2), null);
+  assert.deepEqual(siteMod.getBundlePricingSummary(3), {
+    count: 3,
+    totalEgp: 750,
+    perSkillEgp: 250,
+    singlesTotalEgp: 750,
+    savingsEgp: 0,
+    nextCount: 4,
+    nextTotalEgp: 500,
+    costToAddNextEgp: -250,
+    nextSavingsEgp: 500,
+  });
+  assert.equal(siteMod.getBundleCompareAtEgp(3), null);
   assert.deepEqual(siteMod.getBundlePricingSummary(4), {
     count: 4,
     totalEgp: 500,
@@ -1496,6 +1520,20 @@ test('catalog, pricing and recommendations allow one skill for 250 or four for 5
     costToAddNextEgp: null,
     nextSavingsEgp: null,
   });
+  assert.equal(siteMod.getBundleCompareAtEgp(4), 1000);
+  assert.deepEqual(siteMod.getBundlePricingSummary(5), {
+    count: 5,
+    totalEgp: 750,
+    perSkillEgp: 150,
+    singlesTotalEgp: 1250,
+    savingsEgp: 500,
+    nextCount: 8,
+    nextTotalEgp: 1000,
+    costToAddNextEgp: 250,
+    nextSavingsEgp: 1000,
+  });
+  assert.equal(siteMod.getBundleCompareAtEgp(5), 1250);
+  assert.equal(siteMod.getBundlePriceEgp(8), 1000);
 
   const guideIds = guidesMod.PROVIDER_GUIDES.map((g) => g.id);
   assert.deepEqual(guideIds, ['chatgpt', 'claude', 'antigravity']);
@@ -1569,7 +1607,7 @@ test('Paymob signed payment, private claims, duplicate callback, restart and rev
   PAYMOB_SECRET_KEY:'egy_sk_test_fixture',PAYMOB_PUBLIC_KEY:'egy_pk_test_fixture',PAYMOB_HMAC_SECRET:'fixture',PAYMOB_INTEGRATION_IDS:'123'};
  const post=async(route,data,query='')=>handlers[route].onRequestPost(makeContext(env,jsonRequest(origin+'/api/'+route+query,'POST',data)));
  const phone='01000000000';
- const ids=['akhbari-style','vox-reel-studio','paper-cut-reels','white-minimal-style'];
+ const ids=['akhbari-style','vox-reel-studio','paper-cut-reels','white-minimal-style','motion-collage-style'];
  for(const id of ids)await BUCKET.put('skills/'+id+'.skill',id);
  let payment,seq=100;
  t.mock.method(globalThis,'fetch',async(url,init)=>{
@@ -1588,14 +1626,23 @@ test('Paymob signed payment, private claims, duplicate callback, restart and rev
    const data=Object.values(p).flatMap(x=>typeof x==='object'?Object.values(x):x).join('');
    return post('checkout-notify',{type:'TRANSACTION',obj:p},'?hmac='+createHmac('sha512','fixture').update(data).digest('hex'));
  };
- assert.equal((await post('checkout',{phone,fullName:'Khatwa Test',skillIds:ids,amountEgp:250})).status,400);
- for(const [count,amountEgp] of [[2,400],[3,500]]) {
+ assert.equal((await post('checkout',{phone,fullName:'Khatwa Test',skillIds:ids.slice(0,4),amountEgp:250})).status,400);
+ // Retired 2->400 and 3->500 prices remain rejected for new checkout sessions.
+ for(const [count,amountEgp] of [[2,400],[3,500],[5,500]]) {
    assert.equal((await post('checkout',{phone,fullName:'Khatwa Test',skillIds:ids.slice(0,count),amountEgp})).status,400);
  }
- for(const skillIds of [ids,ids.slice(0,1)]){
-   const order=await (await post('checkout',{phone,fullName:'Khatwa Test',skillIds,amountEgp:skillIds.length===4?500:250})).json();
+ // 1->250, 2->500, 3->750, 4->500, 5->750 all succeed with exact canonical cents.
+ const cases = [
+   { skillIds: ids.slice(0, 4), amountEgp: 500 },
+   { skillIds: ids.slice(0, 2), amountEgp: 500 },
+   { skillIds: ids.slice(0, 3), amountEgp: 750 },
+   { skillIds: ids, amountEgp: 750 },
+   { skillIds: ids.slice(0, 1), amountEgp: 250 },
+ ];
+ for(const { skillIds, amountEgp } of cases){
+   const order=await (await post('checkout',{phone,fullName:'Khatwa Test',skillIds,amountEgp})).json();
    assert.equal(order.ok,true,JSON.stringify(order));
-   assert.equal(payment.amount_cents,skillIds.length===4?50000:25000);
+   assert.equal(payment.amount_cents,amountEgp*100);
    const check=()=>post('checkout-status',order);
    assert.equal((await post('checkout-status',{orderId:order.orderId})).status,403);
    assert.equal((await (await check()).json()).status,'pending');
@@ -1624,5 +1671,63 @@ test('Paymob signed payment, private claims, duplicate callback, restart and rev
    assert.equal((await check()).status,403);
    assert.equal((await download()).status,403);
  }
- assert.equal(DB.sqlite.prepare('SELECT count(*) AS n FROM buyers').get().n,2);
+ assert.equal(DB.sqlite.prepare('SELECT count(*) AS n FROM buyers').get().n,cases.length);
+});
+
+test('manual submit + admin approve and admin create_buyer support 2 (500), 3 (750), and 5 (750) skills', async () => {
+  const handlers = await handlersPromise;
+  const db = createLocalD1(FRESH_SCHEMA_SQL);
+  const bucket = createMemoryR2();
+  const env = { DB: db, BUCKET: bucket, ADMIN_PASSWORD: 'pw', ACCESS_TOKEN_SECRET: 'sec' };
+  const authRes = await handlers['admin-auth'].onRequestPost(
+    makeContext(env, jsonRequest(`${ORIGIN}/api/admin-auth`, 'POST', { password: 'pw' }))
+  );
+  const { token: adminToken } = await authRes.json();
+  const all5 = ['akhbari-style', 'white-minimal-style', 'motion-collage-style', 'paper-cut-reels', 'vox-reel-studio'];
+
+  for (const [idx, count, amountEgp] of [[1, 2, 500], [2, 3, 750], [3, 5, 750]]) {
+    const phone = `0107777000${idx}`;
+    const skillIds = all5.slice(0, count);
+    const submitRes = await handlers['submit-payment'].onRequestPost(
+      makeContext(env, jsonRequest(`${ORIGIN}/api/submit-payment`, 'POST', {
+        fullName: `مشتري ${count}`,
+        phone,
+        paymentMethod: 'vodafone_cash',
+        skillIds,
+        amountEgp,
+        receiptBase64: TINY_PNG_BASE64,
+        receiptMime: 'image/png',
+      }))
+    );
+    assert.equal(submitRes.status, 200, `submit failed for count=${count}`);
+    const submitted = await submitRes.json();
+    assert.equal(submitted.amountEgp, amountEgp);
+
+    const approveRes = await handlers['admin-actions'].onRequestPost(
+      makeContext(env, jsonRequest(`${ORIGIN}/api/admin-actions`, 'POST', {
+        action: 'approve_request',
+        requestId: submitted.requestId,
+        transferVerified: true,
+      }, adminToken))
+    );
+    assert.equal(approveRes.status, 200, `approve failed for count=${count}`);
+    const approved = await approveRes.json();
+    assert.equal(approved.ownedSkillIds.length, count);
+
+    const manualRes = await handlers['admin-actions'].onRequestPost(
+      makeContext(env, jsonRequest(`${ORIGIN}/api/admin-actions`, 'POST', {
+        action: 'create_buyer',
+        fullName: `يدوي ${count}`,
+        phone: `0108888000${idx}`,
+        paymentMethod: 'instapay',
+        skillIds,
+        amountEgp,
+        transferVerified: true,
+      }, adminToken))
+    );
+    assert.equal(manualRes.status, 200, `create_buyer failed for count=${count}`);
+    const manual = await manualRes.json();
+    assert.equal(manual.amountEgp, amountEgp);
+    assert.equal(manual.ownedSkillIds.length, count);
+  }
 });

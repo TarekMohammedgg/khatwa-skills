@@ -278,7 +278,7 @@ export const App: React.FC = () => {
     setSelectedSkillIds((prev) => {
       const owned = new Set(buyerSession?.ownedSkillIds || []);
       const available = new Set(skills.filter((s) => s.status === 'available').map((s) => s.id));
-      const next = prev.filter((id) => available.has(id) && !owned.has(id)).slice(0, MAX_BUNDLE_SIZE);
+      const next = prev.filter((id) => available.has(id) && !owned.has(id));
       return next.length === prev.length && next.every((id, i) => id === prev[i]) ? prev : next;
     });
   }, [skills, buyerSession]);
@@ -308,8 +308,7 @@ export const App: React.FC = () => {
         if (target && !alreadyOwned) {
           setSelectedSkillIds((prev) => {
             if (prev.includes(preselectSkillId)) return prev;
-            if (prev.length < MAX_BUNDLE_SIZE) return [...prev, preselectSkillId];
-            return prev;
+            return [...prev, preselectSkillId];
           });
         }
       }
@@ -323,9 +322,9 @@ export const App: React.FC = () => {
     (skillIds: string[]) => {
       const owned = new Set(buyerSession?.ownedSkillIds || []);
       const available = new Set(skills.filter((s) => s.status === 'available').map((s) => s.id));
-      const valid = Array.from(new Set(skillIds))
-        .filter((id) => available.has(id) && !owned.has(id))
-        .slice(0, MAX_BUNDLE_SIZE);
+      const valid = Array.from(new Set(skillIds)).filter(
+        (id) => available.has(id) && !owned.has(id)
+      );
       if (valid.length > 0) {
         setSelectedSkillIds(valid);
       }

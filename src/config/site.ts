@@ -38,9 +38,18 @@ export function getBundlePriceEgp(
   skillCount: number,
   pricing?: LivePricingConfig | null
 ): number | null {
-  if (!BUNDLE_SIZES.some((size) => size === skillCount)) return null;
-  const map = pricing?.bundles ?? BUNDLE_PRICE_MAP;
-  return map[skillCount] ?? null;
+  if (!Number.isInteger(skillCount) || skillCount < 1) return null;
+  const single =
+    pricing?.singleSkillPriceEgp ?? pricing?.bundles?.[1] ?? SINGLE_SKILL_PRICE_EGP;
+  const bundle4 =
+    pricing?.bundles?.[MAX_BUNDLE_SIZE] ?? BUNDLE_PRICE_MAP[MAX_BUNDLE_SIZE];
+  const explicit = pricing?.bundles?.[skillCount];
+  if (typeof explicit === 'number' && explicit > 0) {
+    return explicit;
+  }
+  const fullBundles = Math.floor(skillCount / MAX_BUNDLE_SIZE);
+  const remainder = skillCount % MAX_BUNDLE_SIZE;
+  return fullBundles * bundle4 + remainder * single;
 }
 
 export function getBundleCompareAtEgp(
@@ -48,8 +57,10 @@ export function getBundleCompareAtEgp(
   pricing?: LivePricingConfig | null
 ): number | null {
   const single = pricing?.singleSkillPriceEgp ?? SINGLE_SKILL_PRICE_EGP;
-  if (skillCount > 1 && getBundlePriceEgp(skillCount, pricing) !== null) return skillCount * single;
-  return null;
+  const total = getBundlePriceEgp(skillCount, pricing);
+  if (total === null) return null;
+  const singlesTotal = skillCount * single;
+  return singlesTotal > total ? singlesTotal : null;
 }
 
 export function getBundlePricingSummary(
@@ -57,13 +68,18 @@ export function getBundlePricingSummary(
   pricing?: LivePricingConfig | null
 ): BundlePricingSummary {
   const single = pricing?.singleSkillPriceEgp ?? SINGLE_SKILL_PRICE_EGP;
-  const count = skillCount;
+  const count = Number.isInteger(skillCount) && skillCount > 0 ? skillCount : 0;
   const totalEgp = getBundlePriceEgp(count, pricing);
   const perSkillEgp = totalEgp !== null && count > 0 ? Math.round(totalEgp / count) : null;
   const singlesTotalEgp = count * single;
   const savingsEgp = totalEgp !== null ? Math.max(0, singlesTotalEgp - totalEgp) : 0;
 
-  const nextCount = BUNDLE_SIZES.find((size) => size > count) ?? null;
+  const nextCount =
+    count === 0
+      ? 1
+      : count % MAX_BUNDLE_SIZE === 0
+        ? null
+        : Math.ceil(count / MAX_BUNDLE_SIZE) * MAX_BUNDLE_SIZE;
   const nextTotalEgp = nextCount !== null ? getBundlePriceEgp(nextCount, pricing) : null;
   const costToAddNextEgp =
     nextTotalEgp !== null && (totalEgp !== null || count === 0) ? nextTotalEgp - (totalEgp ?? 0) : null;

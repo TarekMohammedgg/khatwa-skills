@@ -142,26 +142,29 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
       [availableSkills, ownedSet]
     );
     const unownedAvailableCount = unownedAvailableSkills.length;
-    const maxReached = selectedSkillIds.length >= MAX_BUNDLE_SIZE;
-    const canBundle = unownedAvailableCount >= MAX_BUNDLE_SIZE;
-    const atLimit = maxReached || (!canBundle && pricing.count > 0);
-    const incomplete = pricing.count > 0 && !computedPrice;
+    const singlePriceEgp = livePricing.singleSkillPriceEgp;
+    const bundle4PriceEgp = livePricing.bundles[MAX_BUNDLE_SIZE] ?? 500;
+    const extraRemainder = pricing.count % MAX_BUNDLE_SIZE;
     const selectionHint = !unownedAvailableCount
       ? 'مفيش مهارات متاحة للإضافة حاليًا.'
-      : !canBundle
-        ? 'المتاح ليك حاليًا شراء مهارة واحدة في الطلب.'
-        : maxReached
-          ? 'عشان تبدّل مهارة، شيل اختيارها الأول.'
-          : incomplete
-            ? `اختار ${pricing.count === 2 ? 'مهارتين كمان' : 'مهارة كمان'} عشان تكمل باقة الـ 4، أو ارجع لمهارة واحدة.`
-            : pricing.count === 1
-              ? `زوّد 3 مهارات بـ ${pricing.costToAddNextEgp} ج.م كمان.`
-              : 'اختار المهارات بنفسك أو اضغط على الباقة لاختيار أول مهارات متاحة. تقدر تبدّلها قبل الدفع.';
+      : pricing.count === 0
+        ? `اختار أي عدد من المهارات: الواحدة بـ ${singlePriceEgp} ج.م، وباقة الـ ${MAX_BUNDLE_SIZE} بـ ${bundle4PriceEgp} ج.م.`
+        : pricing.nextCount && unownedAvailableCount >= pricing.nextCount
+          ? pricing.costToAddNextEgp !== null && pricing.costToAddNextEgp < 0
+            ? `لو أضفت مهارة كمان هتوصل لباقة الـ ${pricing.nextCount} بـ ${pricing.nextTotalEgp} ج.م وتوفّر ${Math.abs(pricing.costToAddNextEgp)} ج.م!`
+            : pricing.costToAddNextEgp === 0
+              ? `تقدر تضيف ${pricing.nextCount - pricing.count === 2 ? 'مهارتين كمان' : `${pricing.nextCount - pricing.count} مهارات كمان`} وتاخد باقة الـ ${pricing.nextCount} بنفس السعر (${pricing.nextTotalEgp} ج.م)!`
+              : `زوّد ${pricing.nextCount - pricing.count} مهارات بـ ${pricing.costToAddNextEgp} ج.م كمان بس وخد باقة الـ ${pricing.nextCount} (${pricing.nextTotalEgp} ج.م).`
+          : pricing.count > MAX_BUNDLE_SIZE && extraRemainder > 0
+            ? `شامل باقة الـ ${MAX_BUNDLE_SIZE} (${bundle4PriceEgp} ج.م) + ${extraRemainder === 1 ? 'مهارة إضافية' : `${extraRemainder} مهارات إضافية`} بسعر الواحدة (${singlePriceEgp} ج.م).`
+            : pricing.savingsEgp > 0
+              ? `ممتاز! واخد سعر باقة الـ ${MAX_BUNDLE_SIZE} مهارات.`
+              : `كل مهارة بسعر الفردي (${singlePriceEgp} ج.م).`;
 
     const applyBundleTier = (targetCount: number) => {
       setSubmitError(null);
       setGatewayError(null);
-      if (targetCount < 1 || targetCount > MAX_BUNDLE_SIZE || unownedAvailableCount < targetCount) return;
+      if (targetCount < 1 || unownedAvailableCount < targetCount) return;
       const validSelected = selectedSkillIds.filter(
         (id) => !ownedSet.has(id) && unownedAvailableSkills.some((s) => s.id === id)
       );
@@ -188,7 +191,6 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
         onSelectedSkillIdsChange(selectedSkillIds.filter((id) => id !== skillId));
         return;
       }
-      if (atLimit) return;
       onSelectedSkillIdsChange([...selectedSkillIds, skillId]);
     };
 
@@ -199,7 +201,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
       setGatewayError(null);
 
       if (!computedPrice) {
-        setGatewayError('اختار مهارة واحدة أو 4 مهارات مختلفة.');
+        setGatewayError('اختار مهارة واحدة على الأقل.');
         return;
       }
 
@@ -283,7 +285,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
       setSubmitError(null);
 
       if (!computedPrice) {
-        setSubmitError('اختار مهارة واحدة أو 4 مهارات مختلفة.');
+        setSubmitError('اختار مهارة واحدة على الأقل.');
         return;
       }
       if (!receiptBase64 || !receiptMime) {
@@ -360,7 +362,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
             <div className="checkout-summary">
               <div className="order-heading">
                 <h3>مهارات الباقة</h3>
-                <span>{pricing.count} من {canBundle ? MAX_BUNDLE_SIZE : 1}</span>
+                <span>{pricing.count} من {unownedAvailableCount}</span>
               </div>
               <div className="price-options" role="group" aria-label="اختيار سريع للباقة">
                 {BUNDLE_SIZES.map((count) => {
@@ -396,7 +398,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleSkill(skill.id)}
-                        disabled={owned || (!checked && atLimit) || gatewaySubmitting || submitting}
+                        disabled={owned || gatewaySubmitting || submitting}
                       />
                       {skill.videoPoster && <img src={skill.videoPoster} alt="" />}
                       <span>{skill.title}</span>
@@ -426,9 +428,7 @@ export const OfferPaymentSection: React.FC<OfferPaymentSectionProps> = memo(
                   الإجمالي <strong>{computedPrice ? `${computedPrice} ج.م` : '—'}</strong>
                 </div>
               </div>
-              {incomplete ? (
-                <p className="order-hint">{selectionHint}</p>
-              ) : checkoutEnabled === null ? (
+              {checkoutEnabled === null ? (
                 <p role="status">بنجهّز طرق الدفع…</p>
               ) : checkoutEnabled ? (
                 <div className="checkout-gateway-panel">
